@@ -40,6 +40,8 @@ import com.openlauncher.app.data.withGridSize
 import com.openlauncher.app.data.ColorRole
 import com.openlauncher.app.data.ThemeJson
 import com.openlauncher.app.util.appVersionName
+import com.openlauncher.app.util.CrashLog
+import com.openlauncher.app.OpenLauncherApp
 import com.openlauncher.app.data.colorOverrides
 import com.openlauncher.app.data.withColorOverride
 import androidx.compose.ui.graphics.compositeOver
@@ -68,6 +70,8 @@ fun SettingsScreen(
     var showFontColorPicker   by remember { mutableStateOf(false) }
     var showColorRoles        by remember { mutableStateOf(false) }
     var editingRole           by remember { mutableStateOf<ColorRole?>(null) }
+    var showCrashLog          by remember { mutableStateOf(false) }
+    var crashLogVersion       by remember { mutableStateOf(0) }
 
     val themeExporter = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -875,11 +879,12 @@ fun SettingsScreen(
         SettingsSection("Updates") {
             SettingsButton(
                 label    = "Check for Updates",
-                sublabel = "View releases on GitHub",
+                sublabel = "Latest trip-dashboard build on GitHub",
                 icon     = Icons.Default.SystemUpdate,
                 accent   = accent,
                 onClick  = {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/dw2lam/openlauncher/releases"))
+                    // This fork's sideload builds, not upstream's releases (which would not install over them)
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/DBYoder/openlauncher/releases/tag/trip-dashboard-latest"))
                     context.startActivity(intent)
                 }
             )
@@ -887,6 +892,16 @@ fun SettingsScreen(
 
         // ── Maintenance ──────────────────────────────────────────────────────
         SettingsSection("Maintenance") {
+            val crashes = remember(crashLogVersion) { OpenLauncherApp.crashLog(context).read() }
+            SettingsButton(
+                label    = "Crash Log",
+                sublabel = if (crashes.isEmpty()) "No crashes recorded"
+                           else "${crashes.size} saved · last ${CrashLog.format(crashes.last().timeMs)}",
+                icon     = Icons.Default.BugReport,
+                accent   = accent,
+                onClick  = { showCrashLog = true }
+            )
+            SettingsDivider()
             Spacer(Modifier.height(8.dp))
             Button(
                 onClick  = { showResetDialog = true },
@@ -976,6 +991,30 @@ fun SettingsScreen(
         )
     }
 
+    if (showCrashLog) {
+        val log = remember { OpenLauncherApp.crashLog(context) }
+        val report = remember(crashLogVersion) { log.report() }
+        CrashLogDialog(
+            report    = report,
+            accent    = accent,
+            onShare   = {
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "Open Launcher crash log")
+                    putExtra(Intent.EXTRA_TEXT, report)
+                }
+                runCatching { context.startActivity(Intent.createChooser(send, "Share crash log").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            },
+            onCopy    = {
+                val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Open Launcher crash log", report))
+                Toast.makeText(context, "Crash log copied", Toast.LENGTH_SHORT).show()
+            },
+            onClear   = { log.clear(); crashLogVersion++; showCrashLog = false },
+            onDismiss = { showCrashLog = false }
+        )
+    }
+
     editingRole?.let { role ->
         val day = LocalDayMode.current
         // Night roles are often translucent; start the picker from the colour as it actually appears
@@ -987,6 +1026,47 @@ fun SettingsScreen(
             onDismiss       = { editingRole = null }
         )
     }
+}
+
+@Composable
+private fun CrashLogDialog(
+    report: String,
+    accent: Color,
+    onShare: () -> Unit,
+    onCopy: () -> Unit,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = LauncherTheme.colors
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor   = colors.surface,
+        title = { Text("Crash Log", color = colors.content, fontSize = 15.sp) },
+        text = {
+            if (report.isEmpty()) {
+                Text("No crashes recorded.", color = colors.contentSecondary, fontSize = 12.sp)
+            } else {
+                Text(
+                    report,
+                    color      = colors.contentSecondary,
+                    fontSize   = 9.sp,
+                    lineHeight = 12.sp,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    modifier   = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())
+                )
+            }
+        },
+        confirmButton = {
+            Row {
+                if (report.isNotEmpty()) {
+                    TextButton(onClick = onShare) { Text("SHARE", color = accent, fontSize = 11.sp, letterSpacing = 1.sp) }
+                    TextButton(onClick = onCopy)  { Text("COPY", color = accent, fontSize = 11.sp, letterSpacing = 1.sp) }
+                    TextButton(onClick = onClear) { Text("CLEAR", color = colors.danger, fontSize = 11.sp, letterSpacing = 1.sp) }
+                }
+                TextButton(onClick = onDismiss) { Text("CLOSE", color = colors.contentSecondary, fontSize = 11.sp, letterSpacing = 1.sp) }
+            }
+        }
+    )
 }
 
 /** One row per colour role: its current colour, a reset when overridden, tap to change. */
