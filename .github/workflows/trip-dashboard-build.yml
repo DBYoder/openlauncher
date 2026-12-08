@@ -116,3 +116,55 @@ jobs:
             mkdir -p shots && for f in app/build/screenshots/*.png; do cp "$f" "shots/screenshot-$(basename "$f")"; done
             gh release upload trip-dashboard-latest shots/*.png --clobber
           fi
+
+  # Installs the APKs on an Android 13 emulator and walks through onboarding, Home, Apps and Settings (see
+  # .github/scripts/smoke_test.py), so a build that crashes on start, especially from R8 in the release APK, is
+  # caught before it reaches the car. The result is added to the release notes.
+  smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: openlauncher-trip-debug-apk
+          path: apks
+      - run: ls -R apks
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Smoke test on an Android 13 emulator
+        id: smoke
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 .github/scripts/smoke_test.py "$(find apks -name app-release.apk | head -1)" "$(find apks -name app-debug.apk | head -1)" smoke-shots
+      - name: Upload smoke-test screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-test-screens
+          path: smoke-shots
+          if-no-files-found: ignore
+      - name: Add the result to the release notes
+        if: always() && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OUTCOME: ${{ steps.smoke.outcome }}
+        run: |
+          body="$(gh release view trip-dashboard-latest --json body --jq .body)"
+          # Only touch the notes if they still describe this commit (a newer push may have replaced the build)
+          if ! printf '%s' "$body" | grep -q "<!-- commit: $GITHUB_SHA -->"; then echo "Release has moved on; leaving it"; exit 0; fi
+          if [ "$OUTCOME" = "success" ]; then
+            printf '%s\n\nEmulator smoke test (Android 13): passed. Installed, onboarding, Home, Apps, Settings, driving lock, update to the debug APK.\n' "$body" > notes.md
+          else
+            printf '**Emulator smoke test (Android 13): %s.** Do not install this build; the smoke-test-screens artifact of the workflow run shows where it stopped.\n\n%s\n' "$OUTCOME" "$body" > notes.md
+          fi
+          gh release edit trip-dashboard-latest --notes-file notes.md
