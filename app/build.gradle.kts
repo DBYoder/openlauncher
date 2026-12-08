@@ -17,6 +17,23 @@ android {
         versionName    = "0.0.5"
     }
 
+    // Sideloaded test builds need the same key every time: Android refuses to install an update signed with a different
+    // key, and uninstalling first wipes the launcher's settings and trip log. CI runners make a fresh debug key per run,
+    // so CI passes a fixed key in SIDELOAD_KEYSTORE (decoded from a repository secret). Without it, local builds keep
+    // using the machine's own debug key as before. The key itself is never committed.
+    val sideloadKeystore = System.getenv("SIDELOAD_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
+    if (sideloadKeystore != null) {
+        signingConfigs {
+            getByName("debug") {
+                val password = System.getenv("SIDELOAD_KEYSTORE_PASSWORD") ?: "openlauncher"
+                storeFile = sideloadKeystore
+                storePassword = password
+                keyAlias = System.getenv("SIDELOAD_KEY_ALIAS") ?: "sideload"
+                keyPassword = password
+            }
+        }
+    }
+
     buildTypes {
         debug {
             // Default signing config for normal device testing (restores app visibility)

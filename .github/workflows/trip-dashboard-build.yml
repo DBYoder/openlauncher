@@ -18,10 +18,28 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      - name: Restore sideload signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.SIDELOAD_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/sideload.jks"
+            echo "SIDELOAD_KEYSTORE=$RUNNER_TEMP/sideload.jks" >> "$GITHUB_ENV"
+            echo "SIGNING_NOTE=Signed with the fixed sideload key: installs over earlier builds." >> "$GITHUB_ENV"
+          else
+            echo "::warning::Secret SIDELOAD_KEYSTORE_B64 is not set: this APK is signed with a throwaway key and will not install over earlier builds."
+            echo "SIGNING_NOTE=WARNING: signed with a throwaway key (SIDELOAD_KEYSTORE_B64 secret not set). It will not install over an earlier build." >> "$GITHUB_ENV"
+          fi
       - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest --stacktrace
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug --stacktrace
+      - name: Signing certificate
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          cert="$("$apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep 'SHA-256 digest' | head -1 | awk '{print $NF}')"
+          echo "Signing certificate SHA-256: $cert"
+          echo "SIGNING_CERT=$cert" >> "$GITHUB_ENV"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
@@ -35,8 +53,10 @@ jobs:
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk openlauncher-trip-debug.apk
           gh release delete trip-dashboard-latest --cleanup-tag --yes || true
+          printf 'Debug build of commit %s. Sideload only. Replaced on every push.\n\n%s\n\nSigning certificate SHA-256: %s\n' \
+            "${GITHUB_SHA::7}" "$SIGNING_NOTE" "$SIGNING_CERT" > notes.md
           gh release create trip-dashboard-latest openlauncher-trip-debug.apk \
             --prerelease \
             --target "$GITHUB_SHA" \
             --title "Open Launcher + trip dashboard (latest build)" \
-            --notes "Debug build of commit ${GITHUB_SHA::7}. Sideload only. Replaced on every push."
+            --notes-file notes.md
