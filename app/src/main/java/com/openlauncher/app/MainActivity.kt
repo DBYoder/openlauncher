@@ -20,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.openlauncher.app.ui.components.SimulatedDriveBanner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.openlauncher.app.data.DayNightMode
@@ -77,6 +79,7 @@ class MainActivity : ComponentActivity() {
             val isDayModeVM by vm.isDayMode.collectAsStateWithLifecycle()
             val hardwareRadio by vm.hardwareRadio.collectAsStateWithLifecycle()
             val editingLocked by vm.editingLocked.collectAsStateWithLifecycle()
+            val simulatingDrive by vm.simulatingDrive.collectAsStateWithLifecycle()
             val lockedToast = {
                 android.widget.Toast.makeText(this, "Editing is locked while driving", android.widget.Toast.LENGTH_SHORT).show()
             }
@@ -264,7 +267,9 @@ class MainActivity : ComponentActivity() {
                                         accent   = accent,
                                         onUpdate = { block -> vm.updateSettings(block) },
                                         onReset  = { vm.resetSettings() },
-                                        editingLocked = editingLocked
+                                        editingLocked = editingLocked,
+                                        simulatingDrive = simulatingDrive,
+                                        onSimulatedDrive = { on -> if (on) vm.startSimulatedDrive() else vm.stopSimulatedDrive() }
                                     )
                                 }
                             }
@@ -294,6 +299,14 @@ class MainActivity : ComponentActivity() {
                                     sidebarContent()
                                 }
                             }
+                        }
+
+                        // Always reachable, even with Settings locked by the simulated drive itself
+                        if (simulatingDrive) {
+                            SimulatedDriveBanner(
+                                onStop   = { vm.stopSimulatedDrive() },
+                                modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter).padding(top = 6.dp)
+                            )
                         }
                     }
                 }

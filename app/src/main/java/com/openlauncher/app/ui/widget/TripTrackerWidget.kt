@@ -61,6 +61,7 @@ fun TripTrackerWidget(
     // The trip lives in TripStore and is recorded by TripService (even while the launcher is hidden);
     // this widget only shows it and sends it start / pause / reset.
     val trip by TripStore.snapshot.collectAsStateWithLifecycle()
+    val tripLoading by TripStore.loading.collectAsStateWithLifecycle()
     LaunchedEffect(trip.status) {
         // Tick once a second so the clocks move between GPS fixes.
         if (trip.status == TripStatus.RUNNING) while (true) { delay(1000); TripStore.tick() }
@@ -522,6 +523,7 @@ fun TripTrackerWidget(
                 label = "OPR",
                 keyColor = activeAccent,
                 active = oprActive,
+                enabled = activeMode == "0-100" || !tripLoading,
                 onClick = {
                     if (activeMode == "0-100") {
                         isSimulating = false
@@ -550,7 +552,7 @@ fun TripTrackerWidget(
                 label = "RST",
                 keyColor = teRed,
                 active = false,
-                enabled = canReset,
+                enabled = canReset && !tripLoading,
                 onClick = {
                     if (activeMode == "0-100") {
                         isSimulating = false

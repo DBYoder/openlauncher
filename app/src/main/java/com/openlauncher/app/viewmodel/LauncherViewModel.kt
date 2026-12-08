@@ -27,6 +27,7 @@ import com.openlauncher.app.model.NowPlayingState
 import com.openlauncher.app.model.WeatherState
 import com.openlauncher.app.model.HardwareRadioState
 import com.openlauncher.app.service.MediaListenerService
+import com.openlauncher.app.trip.SimulatedDrive
 import com.openlauncher.app.util.LocationCompassManager
 import com.openlauncher.app.util.LocationData
 import kotlinx.coroutines.*
@@ -285,6 +286,24 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun startLocationUpdates() = locationMgr.start()
     fun stopLocationUpdates()  = locationMgr.stop()
 
+    // ── Simulated drive (developer option) ────────────────────────────────────
+    val simulatingDrive: StateFlow<Boolean> = SimulatedDrive.running
+
+    /** Plays [SimulatedDrive] from the current position (or a default one when there has been no fix). */
+    fun startSimulatedDrive() {
+        val here = locationMgr.location.value
+        SimulatedDrive.start(here?.latitude ?: 38.4496, here?.longitude ?: -78.8689)
+    }
+
+    fun stopSimulatedDrive() = SimulatedDrive.stop()
+
+    private fun followSimulatedDrive() {
+        viewModelScope.launch { SimulatedDrive.running.collect { locationMgr.simulating = it } }
+        viewModelScope.launch {
+            SimulatedDrive.fixes.collect { locationMgr.feedSimulated(it.lat, it.lon, it.speedMps, it.accuracyM) }
+        }
+    }
+
     // ── Driving lock ──────────────────────────────────────────────────────────
     // Editing (layout, shortcuts, Settings) is locked while the car moves; see DrivingLock for the thresholds.
     private val drivingLock = DrivingLock()
@@ -373,6 +392,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         refreshConnectivity()
         radio.start()
         weatherController.start()
+        followSimulatedDrive()
         startDrivingLock()
     }
 }

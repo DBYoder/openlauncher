@@ -11,7 +11,7 @@ class Leg(val seconds: Int, val speedMps: Double) {
     }
 }
 
-/** A deterministic fake drive (1 Hz fixes heading west) for tests and the app's demo mode. */
+/** A deterministic fake drive (1 Hz fixes heading west) for tests and the simulated-drive developer option. */
 class DemoDrive(val startMs: Long, val fixes: List<Fix>) {
     companion object {
         /** About 4 h 40 m of driving with a fuel stop, a quick light stop, lunch and a rest stop. */

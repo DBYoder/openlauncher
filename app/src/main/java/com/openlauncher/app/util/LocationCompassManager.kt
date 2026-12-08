@@ -69,8 +69,28 @@ class LocationCompassManager(context: Context) {
 
     private val fixSelection = FixSelection()
 
+    /** While true (a simulated drive is playing) real fixes are ignored; see [feedSimulated]. */
+    @Volatile var simulating = false
+        set(value) {
+            field = value
+            if (!value) { fixSelection.reset(); lastLocationForBearing = null }
+        }
+
+    /** A fix from [com.openlauncher.app.trip.SimulatedDrive], which always heads west. */
+    fun feedSimulated(lat: Double, lon: Double, speedMps: Double?, accuracyM: Double?) {
+        _location.value = LocationData(
+            latitude  = lat,
+            longitude = lon,
+            altitude  = _location.value?.altitude ?: 0.0,
+            accuracy  = (accuracyM ?: 5.0).toFloat(),
+            speedMps  = (speedMps ?: 0.0).toFloat(),
+        )
+        if ((speedMps ?: 0.0) > 0.5) _bearing.value = 270f
+    }
+
     private val locationListener = object : LocationListener {
         override fun onLocationChanged(loc: Location) {
+            if (simulating) return
             if (!fixSelection.accept(loc.provider == LocationManager.GPS_PROVIDER, SystemClock.elapsedRealtime())) return
             _location.value = LocationData(
                 latitude  = loc.latitude,

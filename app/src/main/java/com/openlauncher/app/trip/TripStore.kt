@@ -20,23 +20,38 @@ object TripStore {
     val snapshot: StateFlow<TripSnapshot> = _snapshot
 
     private var appContext: Context? = null
+    private var loaded = false
+
+    private val _loading = MutableStateFlow(false)
+    /** True while the stored trip is being read back (a week-long trip takes a second or two on a head unit). */
+    val loading: StateFlow<Boolean> = _loading
     private var out: FileOutputStream? = null
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "trip-log").also { it.isDaemon = true } }
 
     private fun current() = tracker[0]
     private fun file() = File(appContext!!.filesDir, "trip_events.log")
 
-    /** Idempotent. Loads the stored trip; if it was running when the app died, tracking resumes. */
+    /**
+     * Idempotent. Loads the stored trip on the log's own thread (not the caller's: a long trip would freeze the
+     * screen); if it was running when the app died, tracking resumes. Until it is loaded, controls and fixes are
+     * ignored.
+     */
     @Synchronized
     fun init(context: Context) {
         if (appContext != null) return
         appContext = context.applicationContext
         val f = file()
-        if (f.isFile) {
-            try { tracker[0] = f.useLines { TripTracker.replay(EventLog.decodeAll(it)) } } catch (_: Exception) {}
+        _loading.value = true
+        io.execute {
+            val restored = try { if (f.isFile) f.useLines { EventLog.replay(it) } else null } catch (_: Exception) { null }
+            synchronized(this) {
+                if (restored != null) tracker[0] = restored
+                loaded = true
+                _loading.value = false
+                publish()
+                if (current().status == TripStatus.RUNNING) TripService.start(appContext!!)
+            }
         }
-        publish()
-        if (current().status == TripStatus.RUNNING) TripService.start(appContext!!)
     }
 
     /** Recompute "as of now" so clocks tick between GPS fixes. */
@@ -59,7 +74,7 @@ object TripStore {
 
     /** From [TripService]. Ignored unless the trip is running. */
     @Synchronized fun onFix(fix: Fix) {
-        if (appContext == null || current().status != TripStatus.RUNNING) return
+        if (!ready() || current().status != TripStatus.RUNNING) return
         record(TrackEvent.Gps(fix))
     }
 
@@ -75,7 +90,7 @@ object TripStore {
         }).get()
     }
 
-    private fun ready() = appContext != null
+    private fun ready() = appContext != null && loaded
     private fun now() = System.currentTimeMillis()
 
     private fun record(e: TrackEvent) {

@@ -67,6 +67,7 @@ class TripService : Service(), LocationListener {
     }
 
     override fun onLocationChanged(loc: Location) {
+        if (SimulatedDrive.running.value) return // the simulation feeds TripStore itself
         TripStore.onFix(
             Fix(
                 timeMs = System.currentTimeMillis(), // one clock for every event: head-unit clocks can disagree with GPS time

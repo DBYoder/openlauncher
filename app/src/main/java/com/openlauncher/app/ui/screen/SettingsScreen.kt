@@ -71,6 +71,8 @@ fun SettingsScreen(
     onUpdate: (AppSettings.() -> AppSettings) -> Unit,
     onReset: () -> Unit,
     editingLocked: Boolean = false,
+    simulatingDrive: Boolean = false,
+    onSimulatedDrive: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -83,6 +85,9 @@ fun SettingsScreen(
     var editingRole           by remember { mutableStateOf<ColorRole?>(null) }
     var showCrashLog          by remember { mutableStateOf(false) }
     var crashLogVersion       by remember { mutableStateOf(0) }
+    // Developer options stay hidden until the version line is tapped 7 times (like Android's build number)
+    var versionTaps           by remember { mutableStateOf(0) }
+    val showDeveloper = versionTaps >= 7 || simulatingDrive
 
     val scope = rememberCoroutineScope()
     var pendingGpx by remember { mutableStateOf<String?>(null) }
@@ -1044,6 +1049,19 @@ fun SettingsScreen(
             Spacer(Modifier.height(8.dp))
         }
 
+        if (showDeveloper) {
+            SettingsSection("Developer") {
+                SettingsRow(
+                    label    = "Simulated Drive",
+                    sublabel = "Plays a 9-minute fake drive (town, a red light, highway) through the speedometer, " +
+                        "trip and driving lock. Real GPS is ignored until it ends.",
+                    icon     = Icons.Default.DirectionsCar
+                ) {
+                    Switch(checked = simulatingDrive, onCheckedChange = onSimulatedDrive, colors = switchColors(accent))
+                }
+            }
+        }
+
         Spacer(Modifier.height(32.dp))
 
         Text(
@@ -1053,6 +1071,10 @@ fun SettingsScreen(
             letterSpacing = 1.sp,
             modifier      = Modifier
                 .align(Alignment.CenterHorizontally)
+                .clickable {
+                    versionTaps++
+                    if (versionTaps == 7) Toast.makeText(context, "Developer options shown", Toast.LENGTH_SHORT).show()
+                }
                 .padding(bottom = 16.dp)
         )
     }
