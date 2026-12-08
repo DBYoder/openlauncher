@@ -111,7 +111,7 @@ private fun AnalogClock(cal: Calendar, accent: Color, isDayMode: Boolean = false
                     color       = when {
                         isQuarter -> accent.copy(alpha = 0.9f)
                         isHour    -> if (isDayMode) Color(0xFF888888) else Color(0xFF555555)
-                        else      -> LauncherTheme.colors.border
+                        else      -> ringColor
                     },
                     start       = Offset(cx + cos(angle) * radius * inner, cy + sin(angle) * radius * inner),
                     end         = Offset(cx + cos(angle) * radius * 0.96f, cy + sin(angle) * radius * 0.96f),
