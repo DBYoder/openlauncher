@@ -1,5 +1,11 @@
 package com.openlauncher.app.ui.widget
 
+import com.openlauncher.app.ui.theme.LauncherTheme
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,7 +27,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.openlauncher.app.trip.TripStatus
+import com.openlauncher.app.trip.TripStore
 import com.openlauncher.app.util.LocationData
 import kotlinx.coroutines.delay
 
@@ -34,30 +45,47 @@ fun TripTrackerWidget(
     modifier: Modifier = Modifier
 ) {
     // Master design system colors aligned with Vitals, Compass, Clock, and Altimeter
-    val displayColor = if (isDayMode) Color(0xFF111111) else androidx.compose.material3.MaterialTheme.colorScheme.onBackground
+    val displayColor = LauncherTheme.colors.content
     val dimDisplayColor = if (isDayMode) Color(0xFF111111).copy(alpha = 0.08f) else androidx.compose.material3.MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)
     
     val lcdBg = Color.Transparent
-    val lcdBorder = if (isDayMode) Color(0xFFCCCCCC) else androidx.compose.material3.MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f)
+    val lcdBorder = LauncherTheme.colors.border
     
-    val labelColor = if (isDayMode) Color(0xFF888888) else androidx.compose.material3.MaterialTheme.colorScheme.onBackground.copy(alpha = 0.30f)
+    val labelColor = LauncherTheme.colors.label
     
     // Safety accents mapped elegantly to the dynamic accent color
     val activeAccent = accent
     val teRed = Color(0xFFFF2D55) // Still useful for Reset/Stopped indicator
     val teGrey = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF2E3238)
 
-    var isRunning by rememberSaveable { mutableStateOf(false) }
-    var driveTimeSeconds by rememberSaveable { mutableLongStateOf(0L) }
-    var idleTimeSeconds by rememberSaveable { mutableLongStateOf(0L) }
-    var totalSpeedSum by rememberSaveable { mutableDoubleStateOf(0.0) }
-    var movingSecondsCount by rememberSaveable { mutableLongStateOf(0L) }
-    var tripDistanceMeters by rememberSaveable { mutableDoubleStateOf(0.0) }
+    // The trip lives in TripStore and is recorded by TripService (even while the launcher is hidden);
+    // this widget only shows it and sends it start / pause / reset.
+    val trip by TripStore.snapshot.collectAsStateWithLifecycle()
+    val tripLoading by TripStore.loading.collectAsStateWithLifecycle()
+    LaunchedEffect(trip.status) {
+        // Tick once a second so the clocks move between GPS fixes.
+        if (trip.status == TripStatus.RUNNING) while (true) { delay(1000); TripStore.tick() }
+    }
 
-    // The trip loop is keyed on isRunning only, so it must read location through
-    // rememberUpdatedState — a plain parameter capture would freeze the GPS fix
-    // at the moment tracking started and the trip would record nothing.
-    val currentLocation by rememberUpdatedState(location)
+    // Starting (or resuming) a trip asks for what the recording needs and is missing: location (without it the
+    // service cannot read GPS and the trip records nothing) and, on Android 13+, notifications (without it the
+    // "recording your trip" notification is hidden). The trip starts whatever the answer; the widget shows NO GPS.
+    val context = LocalContext.current
+    var pendingTripAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val permissionRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        pendingTripAction?.invoke()
+        pendingTripAction = null
+    }
+    fun withTripPermissions(action: () -> Unit) {
+        val wanted = buildList {
+            add(Manifest.permission.ACCESS_FINE_LOCATION)
+            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+        }.filter { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
+        if (wanted.isEmpty()) { action(); return }
+        pendingTripAction = action
+        runCatching { permissionRequest.launch(wanted.toTypedArray()) }
+            .onFailure { pendingTripAction = null; action() } // no activity to ask from: start anyway
+    }
 
     var activeMode by rememberSaveable { mutableStateOf("TRIP") } // "TRIP" or "0-100"
     
@@ -138,34 +166,26 @@ fun TripTrackerWidget(
         }
     }
 
-    // Trip update loop
-    LaunchedEffect(isRunning) {
-        var lastTickMs = android.os.SystemClock.elapsedRealtime()
-        while (isRunning) {
-            delay(1000)
-            val now = android.os.SystemClock.elapsedRealtime()
-            // Measure the real interval instead of assuming exactly 1 s per tick
-            val dtSeconds = ((now - lastTickMs) / 1000.0).coerceIn(0.0, 5.0)
-            lastTickMs = now
-            val currentSpeed = currentLocation?.speedMps ?: 0f
-            if (currentSpeed > 0.5f) {
-                driveTimeSeconds++
-                totalSpeedSum += currentSpeed
-                movingSecondsCount++
-                tripDistanceMeters += currentSpeed * dtSeconds
-            } else {
-                idleTimeSeconds++
-            }
-        }
-    }
-
-    // Calculations
-    val averageSpeedMps = if (movingSecondsCount > 0) totalSpeedSum / movingSecondsCount else 0.0
-    val avgSpeedDisplay = if (isMetric) averageSpeedMps * 3.6 else averageSpeedMps * 2.23694
+    // Calculations (the tracker works in SI units; convert for display)
+    val speedFactor = if (isMetric) 3.6 else 2.23694
+    val avgSpeedDisplay = trip.avgSpeedMovingMps * speedFactor
+    val overallSpeedDisplay = trip.avgSpeedOverallMps * speedFactor
     val speedUnit = if (isMetric) "KM/H" else "MPH"
 
-    val distanceDisplay = if (isMetric) tripDistanceMeters / 1000.0 else tripDistanceMeters / 1609.34
+    val distanceDisplay = if (isMetric) trip.distanceM / 1000.0 else trip.distanceM / 1609.344
     val distUnit = if (isMetric) "KM" else "MI"
+    val bigDistance = distanceDisplay >= 100.0
+    val distanceText = if (bigDistance) "%.1f".format(distanceDisplay) else "%05.2f".format(distanceDisplay)
+    val distanceTemplate = if (bigDistance) "888.8" else "88.88"
+
+    val (statusTag, statusTagColor) = when {
+        trip.status == TripStatus.NOT_STARTED -> "[READY]" to labelColor
+        trip.status == TripStatus.PAUSED -> "[PAUSED]" to Color(0xFFE6A23C)
+        trip.status == TripStatus.FINISHED -> "[FINISHED]" to displayColor
+        trip.gpsStale -> "[NO GPS]" to teRed
+        trip.currentlyStopped -> "[STOPPED]" to teRed
+        else -> "[RUNNING]" to activeAccent
+    }
 
     fun formatTime(seconds: Long): String {
         val h = seconds / 3600
@@ -230,14 +250,14 @@ fun TripTrackerWidget(
                     ) {
                         Box(contentAlignment = Alignment.BottomStart) {
                             Text(
-                                text = "88.88",
+                                text = distanceTemplate,
                                 color = dimDisplayColor,
                                 fontSize = 24.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "%05.2f".format(distanceDisplay),
+                                text = distanceText,
                                 color = displayColor,
                                 fontSize = 24.sp,
                                 fontFamily = FontFamily.Monospace,
@@ -254,23 +274,15 @@ fun TripTrackerWidget(
                         )
                     }
                     
-                    // Hired/Time-Off Indicators
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = "[RUNNING]",
-                            color = if (isRunning) activeAccent else dimDisplayColor,
-                            fontSize = 6.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace
-                        )
-                        Text(
-                            text = "[STOPPED]",
-                            color = if (!isRunning && (driveTimeSeconds > 0 || idleTimeSeconds > 0)) teRed else dimDisplayColor,
-                            fontSize = 6.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace
-                        )
-                    }
+                    Text(
+                        text = statusTag,
+                        color = statusTagColor,
+                        fontSize = 6.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
 
                 // Panel Column 2: Drive & Idle Timers
@@ -282,17 +294,17 @@ fun TripTrackerWidget(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("DRIVE [TIME]", color = labelColor, fontSize = 6.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                        Text("TRIP [TIME]", color = labelColor, fontSize = 6.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
                         Box {
                             Text("88:88:88", color = dimDisplayColor, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
-                            Text(formatTime(driveTimeSeconds), color = displayColor, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
+                            Text(formatTime(trip.elapsedMs / 1000), color = displayColor, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
                         }
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("IDLE [TIME]", color = labelColor, fontSize = 6.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                        Text("STOPPED [TIME]", color = labelColor, fontSize = 6.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
                         Box {
                             Text("88:88:88", color = dimDisplayColor, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
-                            Text(formatTime(idleTimeSeconds), color = displayColor, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
+                            Text(formatTime(trip.stoppedMs / 1000), color = displayColor, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
                         }
                     }
                 }
@@ -305,7 +317,7 @@ fun TripTrackerWidget(
                 ) {
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
-                            text = "AVG SPEED // SPD",
+                            text = "MOVING AVG // SPD",
                             color = labelColor,
                             fontSize = 6.5.sp,
                             fontFamily = FontFamily.Monospace,
@@ -347,10 +359,10 @@ fun TripTrackerWidget(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text("SYS STAT", color = labelColor, fontSize = 6.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                        Text("OVERALL", color = labelColor, fontSize = 6.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
                         Text(
-                            text = if (isRunning) "A" else "I",
-                            color = if (isRunning) activeAccent else displayColor,
+                            text = "%.1f".format(overallSpeedDisplay),
+                            color = displayColor,
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold
@@ -506,11 +518,12 @@ fun TripTrackerWidget(
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Button 1: OPR / RUN styled as a flat dynamic circular cap
-            val oprActive = if (activeMode == "0-100") (accelState == "RUNNING" || isSimulating) else isRunning
+            val oprActive = if (activeMode == "0-100") (accelState == "RUNNING" || isSimulating) else trip.status == TripStatus.RUNNING
             TeTactileButton(
                 label = "OPR",
                 keyColor = activeAccent,
                 active = oprActive,
+                enabled = activeMode == "0-100" || !tripLoading,
                 onClick = {
                     if (activeMode == "0-100") {
                         isSimulating = false
@@ -518,7 +531,12 @@ fun TripTrackerWidget(
                         accelStartTime = 0L
                         accelEndTime = 0L
                     } else {
-                        isRunning = !isRunning
+                        when (trip.status) {
+                            TripStatus.NOT_STARTED -> withTripPermissions { TripStore.start() }
+                            TripStatus.RUNNING -> TripStore.pause()
+                            TripStatus.PAUSED -> withTripPermissions { TripStore.resume() }
+                            TripStatus.FINISHED -> {}
+                        }
                     }
                 },
                 isDayMode = isDayMode
@@ -528,13 +546,13 @@ fun TripTrackerWidget(
             val canReset = if (activeMode == "0-100") {
                 accelState == "COMPLETE" || bestAccelTime != null
             } else {
-                !isRunning && (driveTimeSeconds > 0 || idleTimeSeconds > 0)
+                trip.status == TripStatus.PAUSED || trip.status == TripStatus.FINISHED
             }
             TeTactileButton(
                 label = "RST",
                 keyColor = teRed,
                 active = false,
-                enabled = canReset,
+                enabled = canReset && !tripLoading,
                 onClick = {
                     if (activeMode == "0-100") {
                         isSimulating = false
@@ -543,11 +561,7 @@ fun TripTrackerWidget(
                         accelEndTime = 0L
                         bestAccelTime = null
                     } else {
-                        driveTimeSeconds = 0L
-                        idleTimeSeconds = 0L
-                        totalSpeedSum = 0.0
-                        movingSecondsCount = 0L
-                        tripDistanceMeters = 0.0
+                        TripStore.reset()
                     }
                 },
                 isDayMode = isDayMode
@@ -587,7 +601,7 @@ private fun TeTactileButton(
     onClick: () -> Unit,
     isDayMode: Boolean
 ) {
-    val printedLabelColor = if (isDayMode) Color(0xFF666666) else androidx.compose.material3.MaterialTheme.colorScheme.onBackground.copy(alpha = 0.35f)
+    val printedLabelColor = LauncherTheme.colors.label
     
     val buttonBg = if (!enabled) {
         Color.Transparent

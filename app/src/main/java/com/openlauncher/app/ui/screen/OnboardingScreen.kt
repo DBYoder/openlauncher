@@ -1,5 +1,7 @@
 package com.openlauncher.app.ui.screen
 
+import com.openlauncher.app.ui.theme.LauncherTheme
+import com.openlauncher.app.util.appVersionName
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -93,7 +95,7 @@ fun OnboardingScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF070707))
+            .background(MaterialTheme.colorScheme.background)
     ) {
         // Aesthetic glowing background orb
         Box(
@@ -103,8 +105,8 @@ fun OnboardingScreen(
                 .offset(x = 100.dp, y = 100.dp)
                 .background(
                     Brush.radialGradient(
-                        colors = listOf(accent.copy(alpha = 0.15f), Color.Transparent),
-                        radius = 600f
+                        // No fixed radius: the default fits the box, so the glow fades out instead of ending in a square edge
+                        colors = listOf(accent.copy(alpha = 0.15f), Color.Transparent)
                     )
                 )
         )
@@ -117,7 +119,7 @@ fun OnboardingScreen(
                 modifier = Modifier
                     .weight(0.4f)
                     .fillMaxHeight()
-                    .background(Color(0xFF0F0F0F))
+                    .background(LauncherTheme.colors.surface)
                     .padding(32.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
@@ -133,13 +135,13 @@ fun OnboardingScreen(
                         text = "OPEN LAUNCHER",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
+                        color = LauncherTheme.colors.content,
                         letterSpacing = 2.sp,
                         fontSize = 15.sp
                     )
                     Text(
                         text = "Designed for the dashboard",
-                        color = Color(0xFF666666),
+                        color = LauncherTheme.colors.icon,
                         fontSize = 11.sp,
                         letterSpacing = 0.5.sp
                     )
@@ -154,8 +156,8 @@ fun OnboardingScreen(
                 }
 
                 Text(
-                    text = "v0.0.5",
-                    color = Color(0xFF333333),
+                    text = "v${context.appVersionName()}",
+                    color = LauncherTheme.colors.disabled,
                     fontSize = 9.sp,
                     letterSpacing = 1.sp
                 )
@@ -166,7 +168,7 @@ fun OnboardingScreen(
                 modifier = Modifier
                     .width(1.dp)
                     .fillMaxHeight()
-                    .background(Color(0xFF1E1E1E))
+                    .background(LauncherTheme.colors.divider)
             )
 
             // ── Right content wizard ────────────────────────────────────────
@@ -229,9 +231,9 @@ fun OnboardingScreen(
                             shape = RoundedCornerShape(4.dp),
                             modifier = Modifier.height(44.dp)
                         ) {
-                            Icon(Icons.Default.ArrowBack, null, tint = Color(0xFF888888), modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.ArrowBack, null, tint = LauncherTheme.colors.contentSecondary, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("BACK", color = Color(0xFF888888), fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            Text("BACK", color = LauncherTheme.colors.contentSecondary, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         }
                     } else {
                         Spacer(Modifier.width(1.dp))
@@ -280,12 +282,12 @@ fun OnboardingScreen(
                             },
                             shape = RoundedCornerShape(4.dp),
                             border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.5f)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = LauncherTheme.colors.content),
                             modifier = Modifier.height(44.dp)
                         ) {
-                            Text(nextButtonLabel, color = Color.White, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 12.sp)
+                            Text(nextButtonLabel, color = LauncherTheme.colors.content, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 12.sp)
                             Spacer(Modifier.width(8.dp))
-                            Icon(nextButtonIcon, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                            Icon(nextButtonIcon, null, tint = LauncherTheme.colors.content, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
@@ -301,7 +303,7 @@ private fun StepItem(stepIndex: Int, title: String, currentStep: Int) {
     val tint = when {
         active -> MaterialTheme.colorScheme.primary
         completed -> Color(0xFF44AA44)
-        else -> Color(0xFF333333)
+        else -> LauncherTheme.colors.disabled
     }
 
     Row(
@@ -325,7 +327,7 @@ private fun StepItem(stepIndex: Int, title: String, currentStep: Int) {
         Text(
             text = title,
             fontSize = 11.sp,
-            color = if (active) Color.White else Color(0xFF666666),
+            color = if (active) LauncherTheme.colors.content else LauncherTheme.colors.icon,
             fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
             letterSpacing = 0.5.sp
         )
@@ -345,7 +347,7 @@ private fun IntroStep(accent: Color) {
         )
         Text(
             text = "A clean, modern landscape dashboard designed to be the ultimate companion for your car's screen.",
-            color = Color(0xFFAAAAAA),
+            color = LauncherTheme.colors.contentSecondary,
             fontSize = 13.sp,
             lineHeight = 20.sp
         )
@@ -373,7 +375,7 @@ private fun LocationStep(accent: Color, isGranted: Boolean, onGrant: () -> Unit)
         )
         Text(
             text = "To compute your real-time speed, compass bearing, altitude telemetry, and update local weather conditions, Open Launcher requires high-precision GPS services.",
-            color = Color(0xFFAAAAAA),
+            color = LauncherTheme.colors.contentSecondary,
             fontSize = 13.sp,
             lineHeight = 20.sp
         )
@@ -394,19 +396,19 @@ private fun LocationStep(accent: Color, isGranted: Boolean, onGrant: () -> Unit)
                 Icon(
                     imageVector = if (isGranted) Icons.Default.CheckCircle else Icons.Default.Cancel,
                     contentDescription = null,
-                    tint = if (isGranted) Color(0xFF44AA44) else Color(0xFFDD5555),
+                    tint = if (isGranted) Color(0xFF44AA44) else LauncherTheme.colors.danger,
                     modifier = Modifier.size(24.dp)
                 )
                 Column {
                     Text(
                         text = if (isGranted) "Permission Granted" else "Permission Required",
-                        color = Color.White,
+                        color = LauncherTheme.colors.content,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = if (isGranted) "GPS telemetry is active and ready." else "Telemetry is currently disabled.",
-                        color = Color(0xFF888888),
+                        color = LauncherTheme.colors.contentSecondary,
                         fontSize = 11.sp
                     )
                 }
@@ -442,7 +444,7 @@ private fun MediaStep(accent: Color, isGranted: Boolean, onGrant: () -> Unit) {
         )
         Text(
             text = "To capture live album art, track info, progress bars, and provide playback control from your dashboard cards, Open Launcher listens to active media notifications.",
-            color = Color(0xFFAAAAAA),
+            color = LauncherTheme.colors.contentSecondary,
             fontSize = 13.sp,
             lineHeight = 20.sp
         )
@@ -463,19 +465,19 @@ private fun MediaStep(accent: Color, isGranted: Boolean, onGrant: () -> Unit) {
                 Icon(
                     imageVector = if (isGranted) Icons.Default.CheckCircle else Icons.Default.Cancel,
                     contentDescription = null,
-                    tint = if (isGranted) Color(0xFF44AA44) else Color(0xFFDD5555),
+                    tint = if (isGranted) Color(0xFF44AA44) else LauncherTheme.colors.danger,
                     modifier = Modifier.size(24.dp)
                 )
                 Column {
                     Text(
                         text = if (isGranted) "Notification Access Granted" else "Notification Access Required",
-                        color = Color.White,
+                        color = LauncherTheme.colors.content,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = if (isGranted) "Music player widget is connected." else "Now Playing dashboard will remain inactive.",
-                        color = Color(0xFF888888),
+                        color = LauncherTheme.colors.contentSecondary,
                         fontSize = 11.sp
                     )
                 }
@@ -511,7 +513,7 @@ private fun FinalStep(accent: Color, onSetDefault: () -> Unit) {
         )
         Text(
             text = "You are all set up and ready to go. You can set Open Launcher as your default home app so it launches automatically whenever you start your vehicle.",
-            color = Color(0xFFAAAAAA),
+            color = LauncherTheme.colors.contentSecondary,
             fontSize = 13.sp,
             lineHeight = 20.sp
         )
@@ -521,12 +523,12 @@ private fun FinalStep(accent: Color, onSetDefault: () -> Unit) {
         Button(
             onClick = onSetDefault,
             shape = RoundedCornerShape(4.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E1E1E)),
+            colors = ButtonDefaults.buttonColors(containerColor = LauncherTheme.colors.surfaceVariant),
             modifier = Modifier.height(44.dp)
         ) {
-            Icon(Icons.Default.Home, null, tint = Color.White, modifier = Modifier.size(16.dp))
+            Icon(Icons.Default.Home, null, tint = LauncherTheme.colors.content, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
-            Text("SET AS DEFAULT", color = Color.White, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 12.sp)
+            Text("SET AS DEFAULT", color = LauncherTheme.colors.content, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 12.sp)
         }
     }
 }
@@ -539,8 +541,8 @@ private fun BulletItem(icon: ImageVector, title: String, desc: String) {
     ) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f), modifier = Modifier.size(18.dp).padding(top = 2.dp))
         Column {
-            Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
-            Text(desc, color = Color(0xFF888888), fontSize = 11.sp, lineHeight = 16.sp)
+            Text(title, color = LauncherTheme.colors.content, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+            Text(desc, color = LauncherTheme.colors.contentSecondary, fontSize = 11.sp, lineHeight = 16.sp)
         }
     }
 }

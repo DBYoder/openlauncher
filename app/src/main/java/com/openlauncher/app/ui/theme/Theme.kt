@@ -8,7 +8,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.runtime.remember
 import com.openlauncher.app.data.AppFont
+import com.openlauncher.app.data.ColorRole
 
 val LocalDayMode = staticCompositionLocalOf { false }
 
@@ -22,6 +24,7 @@ fun OpenLauncherTheme(
     appFont: AppFont  = AppFont.JETBRAINS_MONO,
     isDayMode: Boolean = false,
     useCustomBg: Boolean = false,
+    colorOverrides: Map<ColorRole, Int> = emptyMap(),
     content: @Composable () -> Unit
 ) {
     // Contrast-aware: the accent is user-chosen and can be any brightness,
@@ -54,7 +57,10 @@ fun OpenLauncherTheme(
         onSurfaceVariant = TextMuted,
         outline          = DividerGray
     )
-    CompositionLocalProvider(LocalDayMode provides isDayMode) {
+    val roles = remember(isDayMode, textColor, colorOverrides) {
+        (if (isDayMode) LauncherColors.day() else LauncherColors.night(textColor)).withOverrides(colorOverrides)
+    }
+    CompositionLocalProvider(LocalDayMode provides isDayMode, LocalLauncherColors provides roles) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography  = launcherTypography(fontBold, textScale, appFont.toFontFamily()),

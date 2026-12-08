@@ -15,6 +15,11 @@
     <!-- Required for LocationManager.sendExtraCommand (A-GPS reset) — normal protection, auto-granted -->
     <uses-permission android:name="android.permission.ACCESS_LOCATION_EXTRA_COMMANDS" />
 
+    <!-- Trip recording keeps running while another app (or Android Auto) is on screen -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- Compass / sensors -->
     <uses-permission android:name="android.permission.BODY_SENSORS" />
 
@@ -38,6 +43,7 @@
     </queries>
 
     <application
+        android:name=".OpenLauncherApp"
         android:label="Open Launcher"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -45,6 +51,12 @@
         android:hardwareAccelerated="true"
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
         android:exported="true">
+
+        <!-- Records the trip from GPS while it runs, even when the launcher is in the background -->
+        <service
+            android:name=".trip.TripService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
 
         <!-- Single launcher activity -->
         <activity

@@ -1,5 +1,6 @@
 package com.openlauncher.app.ui.widget
 
+import com.openlauncher.app.ui.theme.LauncherTheme
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
@@ -36,8 +37,8 @@ fun ClockWidget(
         }
     }
 
-    val contentColor = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
-    val subColor     = if (isDayMode) Color(0xFF888888) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+    val contentColor = LauncherTheme.colors.content
+    val subColor     = LauncherTheme.colors.contentSecondary
 
     Box(modifier = modifier) {
         when (style) {
@@ -78,9 +79,10 @@ private fun AnalogClock(cal: Calendar, accent: Color, isDayMode: Boolean = false
     val minute = cal.get(Calendar.MINUTE).toFloat()
     val second = cal.get(Calendar.SECOND).toFloat()
 
-    val ringColor = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF2A2A2A)
-    val minuteHandColor = if (isDayMode) Color(0xFF222222) else MaterialTheme.colorScheme.onBackground
-    val pivotBg = if (isDayMode) Color(0xFFEEEEEE) else Color(0xFF1E1E1E)
+    val ringColor = LauncherTheme.colors.border
+    val hourTickColor = LauncherTheme.colors.icon
+    val minuteHandColor = LauncherTheme.colors.content
+    val pivotBg = LauncherTheme.colors.surfaceVariant
 
     Box(modifier = Modifier.fillMaxSize()) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -109,8 +111,8 @@ private fun AnalogClock(cal: Calendar, accent: Color, isDayMode: Boolean = false
                 drawLine(
                     color       = when {
                         isQuarter -> accent.copy(alpha = 0.9f)
-                        isHour    -> if (isDayMode) Color(0xFF888888) else Color(0xFF555555)
-                        else      -> if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF2E2E2E)
+                        isHour    -> hourTickColor
+                        else      -> ringColor
                     },
                     start       = Offset(cx + cos(angle) * radius * inner, cy + sin(angle) * radius * inner),
                     end         = Offset(cx + cos(angle) * radius * 0.96f, cy + sin(angle) * radius * 0.96f),
@@ -162,7 +164,7 @@ private fun AnalogClock(cal: Calendar, accent: Color, isDayMode: Boolean = false
         // Date inset — centered, above 6 o'clock position like a real watch
         Text(
             text      = shortDateString(cal),
-            color     = if (isDayMode) Color(0xFF999999) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
+            color     = LauncherTheme.colors.icon,
             fontSize  = 9.sp,
             letterSpacing = 1.5.sp,
             modifier  = Modifier

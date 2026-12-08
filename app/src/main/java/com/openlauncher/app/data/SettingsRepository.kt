@@ -4,18 +4,15 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "launcher_settings")
 
 class SettingsRepository(private val context: Context) {
-
-    private val gson = Gson()
 
     private object Keys {
         val VEHICLE_NAME       = stringPreferencesKey("vehicle_name")
@@ -29,14 +26,10 @@ class SettingsRepository(private val context: Context) {
         val CLOCK_STYLE        = stringPreferencesKey("clock_style")
         val UNIT_SYSTEM        = stringPreferencesKey("unit_system")
         val APP_FONT           = stringPreferencesKey("app_font")
-        val SHOW_WEATHER       = booleanPreferencesKey("show_weather")
-        val SHOW_CLOCK         = booleanPreferencesKey("show_clock")
-        val SHOW_TELEMETRY     = booleanPreferencesKey("show_telemetry")
-        val SHOW_NOW_PLAYING   = booleanPreferencesKey("show_now_playing")
-        val SHOW_ALTIMETER     = booleanPreferencesKey("show_altimeter")
-        val SHOW_SPEEDOMETER   = booleanPreferencesKey("show_speedometer")
         val SHORTCUTS_JSON     = stringPreferencesKey("shortcuts_json")
         val WIDGET_LAYOUT_JSON = stringPreferencesKey("widget_layout_json")
+        val GRID_COLS          = intPreferencesKey("grid_cols")
+        val GRID_ROWS          = intPreferencesKey("grid_rows")
         val CAR_PLAY_PACKAGE      = stringPreferencesKey("car_play_package")
         val ANDROID_AUTO_PACKAGE  = stringPreferencesKey("android_auto_package")
         val USE_GRADIENT          = booleanPreferencesKey("use_gradient")
@@ -50,15 +43,15 @@ class SettingsRepository(private val context: Context) {
         val PIP_APP_PACKAGE       = stringPreferencesKey("pip_app_package")
         val RADIO_PACKAGE         = stringPreferencesKey("radio_package")
         val ONBOARDING_COMPLETED  = booleanPreferencesKey("onboarding_completed")
-        val SHOW_VITALS           = booleanPreferencesKey("show_vitals")
-        val SHOW_TRIP_TRACKER     = booleanPreferencesKey("show_trip_tracker")
         val COMPASS_OFFSET        = floatPreferencesKey("compass_offset")
-        val SHOW_SOUNDBOARD       = booleanPreferencesKey("show_soundboard")
         val SOUNDBOARD_PADS_JSON  = stringPreferencesKey("soundboard_pads_json")
         val VITALS_AS_BARS        = booleanPreferencesKey("vitals_as_bars")
         val SPEEDOMETER_DIGITAL_ONLY = booleanPreferencesKey("speedometer_digital_only")
         val GRADIENT_DIRECTION    = stringPreferencesKey("gradient_direction")
         val USE_CUSTOM_BG_COLOR   = booleanPreferencesKey("use_custom_bg_color")
+        val NIGHT_COLORS          = stringPreferencesKey("color_roles_night")
+        val DAY_COLORS            = stringPreferencesKey("color_roles_day")
+        val LOCK_WHILE_DRIVING    = booleanPreferencesKey("lock_while_driving")
     }
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data
@@ -67,27 +60,24 @@ class SettingsRepository(private val context: Context) {
 
     private fun readSettings(prefs: Preferences): AppSettings {
             val defaults = AppSettings()
-            val shortcutsJson = prefs[Keys.SHORTCUTS_JSON]
-            val shortcuts = if (shortcutsJson != null) {
-                runCatching {
-                    gson.fromJson<List<ShortcutConfig>>(
-                        shortcutsJson,
-                        object : TypeToken<List<ShortcutConfig>>() {}.type
-                    )
-                }.getOrNull() ?: defaults.shortcuts
-            } else defaults.shortcuts
+            val shortcuts = prefs[Keys.SHORTCUTS_JSON]?.let { SettingsJson.shortcuts(it) } ?: defaults.shortcuts
 
-            val widgetJson = prefs[Keys.WIDGET_LAYOUT_JSON]
-            val widgets = if (widgetJson != null) {
-                val loaded = runCatching {
-                    gson.fromJson<List<WidgetConfig>>(
-                        widgetJson,
-                        object : TypeToken<List<WidgetConfig>>() {}.type
-                    )
-                }.getOrNull() ?: defaults.widgetLayout
-                // Migrate: old 2×2 layout has no widget with gridX≥2 — replace with new 3×2 default
-                if (loaded.none { it.gridX >= 2 }) defaults.widgetLayout else loaded
-            } else defaults.widgetLayout
+            val savedVisible = WidgetType.entries.filterTo(mutableSetOf()) { t ->
+                prefs[booleanPreferencesKey(t.storageKey)] ?: t.defaultVisible
+            }
+            val savedCols = prefs[Keys.GRID_COLS]
+            val gridSize = GridSize.clamped(savedCols ?: GridSize.DEFAULT.cols, prefs[Keys.GRID_ROWS] ?: GridSize.DEFAULT.rows)
+            val loadedLayout = prefs[Keys.WIDGET_LAYOUT_JSON]?.let { SettingsJson.widgetLayout(it) }
+            // Migrate: the very old 2×2 layout has no widget with gridX≥2 — replace with the 3×2 default. Only for
+            // settings saved before the grid size existed: on a chosen 2-column grid that layout is normal.
+            val legacy2x2 = savedCols == null && loadedLayout != null && loadedLayout.none { it.gridX >= 2 }
+            // Fit to the grid: repairs overlaps older versions could save; widgets with no room are switched off
+            val fit = WidgetGrid(gridSize).fit(
+                if (loadedLayout == null || legacy2x2) defaults.widgetLayout else loadedLayout,
+                savedVisible.mapTo(mutableSetOf()) { it.id }
+            )
+            val widgets = fit.layout
+            val visibleWidgets = savedVisible.filterTo(mutableSetOf()) { it.id !in fit.overflow }
 
             return AppSettings(
                 vehicleName    = prefs[Keys.VEHICLE_NAME]     ?: defaults.vehicleName,
@@ -101,12 +91,8 @@ class SettingsRepository(private val context: Context) {
                 clockStyle     = prefs[Keys.CLOCK_STYLE]?.let { runCatching { ClockStyle.valueOf(it) }.getOrNull() } ?: defaults.clockStyle,
                 unitSystem     = prefs[Keys.UNIT_SYSTEM]?.let { runCatching { UnitSystem.valueOf(it) }.getOrNull() } ?: defaults.unitSystem,
                 appFont        = prefs[Keys.APP_FONT]?.let { runCatching { AppFont.valueOf(it) }.getOrNull() } ?: defaults.appFont,
-                showWeather    = prefs[Keys.SHOW_WEATHER]     ?: defaults.showWeather,
-                showClock      = prefs[Keys.SHOW_CLOCK]       ?: defaults.showClock,
-                showTelemetry  = prefs[Keys.SHOW_TELEMETRY]   ?: defaults.showTelemetry,
-                showNowPlaying = prefs[Keys.SHOW_NOW_PLAYING] ?: defaults.showNowPlaying,
-                showAltimeter   = prefs[Keys.SHOW_ALTIMETER]   ?: defaults.showAltimeter,
-                showSpeedometer = prefs[Keys.SHOW_SPEEDOMETER] ?: defaults.showSpeedometer,
+                visibleWidgets = visibleWidgets,
+                gridSize       = gridSize,
                 shortcuts      = shortcuts,
                 widgetLayout   = widgets,
                 carPlayPackage      = prefs[Keys.CAR_PLAY_PACKAGE]      ?: defaults.carPlayPackage,
@@ -122,19 +108,15 @@ class SettingsRepository(private val context: Context) {
                 pipAppPackage    = prefs[Keys.PIP_APP_PACKAGE]  ?: defaults.pipAppPackage,
                 radioPackage     = prefs[Keys.RADIO_PACKAGE]    ?: defaults.radioPackage,
                 onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: defaults.onboardingCompleted,
-                showVitals       = prefs[Keys.SHOW_VITALS]      ?: defaults.showVitals,
-                showTripTracker  = prefs[Keys.SHOW_TRIP_TRACKER] ?: defaults.showTripTracker,
                 compassOffset    = prefs[Keys.COMPASS_OFFSET]    ?: defaults.compassOffset,
-                showSoundboard   = prefs[Keys.SHOW_SOUNDBOARD]   ?: defaults.showSoundboard,
-                soundboardPads   = prefs[Keys.SOUNDBOARD_PADS_JSON]?.let {
-                    runCatching {
-                        gson.fromJson<List<SoundPadConfig>>(it, object : com.google.gson.reflect.TypeToken<List<SoundPadConfig>>() {}.type)
-                    }.getOrNull()
-                } ?: defaults.soundboardPads,
+                soundboardPads   = prefs[Keys.SOUNDBOARD_PADS_JSON]?.let { SettingsJson.soundPads(it) } ?: defaults.soundboardPads,
                 vitalsAsBars     = prefs[Keys.VITALS_AS_BARS] ?: defaults.vitalsAsBars,
                 speedometerDigitalOnly = prefs[Keys.SPEEDOMETER_DIGITAL_ONLY] ?: defaults.speedometerDigitalOnly,
                 gradientDirection = prefs[Keys.GRADIENT_DIRECTION]?.let { runCatching { GradientDirection.valueOf(it) }.getOrNull() } ?: defaults.gradientDirection,
-                useCustomBackgroundColor = prefs[Keys.USE_CUSTOM_BG_COLOR] ?: defaults.useCustomBackgroundColor
+                useCustomBackgroundColor = prefs[Keys.USE_CUSTOM_BG_COLOR] ?: defaults.useCustomBackgroundColor,
+                nightColors      = ColorOverrides.decode(prefs[Keys.NIGHT_COLORS]),
+                dayColors        = ColorOverrides.decode(prefs[Keys.DAY_COLORS]),
+                lockWhileDriving = prefs[Keys.LOCK_WHILE_DRIVING] ?: defaults.lockWhileDriving
             )
     }
 
@@ -162,14 +144,11 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.CLOCK_STYLE]        = s.clockStyle.name
             prefs[Keys.UNIT_SYSTEM]        = s.unitSystem.name
             prefs[Keys.APP_FONT]           = s.appFont.name
-            prefs[Keys.SHOW_WEATHER]       = s.showWeather
-            prefs[Keys.SHOW_CLOCK]         = s.showClock
-            prefs[Keys.SHOW_TELEMETRY]     = s.showTelemetry
-            prefs[Keys.SHOW_NOW_PLAYING]   = s.showNowPlaying
-            prefs[Keys.SHOW_ALTIMETER]     = s.showAltimeter
-            prefs[Keys.SHOW_SPEEDOMETER]   = s.showSpeedometer
-            prefs[Keys.SHORTCUTS_JSON]     = gson.toJson(s.shortcuts)
-            prefs[Keys.WIDGET_LAYOUT_JSON] = gson.toJson(s.widgetLayout)
+            WidgetType.entries.forEach { t -> prefs[booleanPreferencesKey(t.storageKey)] = t in s.visibleWidgets }
+            prefs[Keys.SHORTCUTS_JSON]     = SettingsJson.toJson(s.shortcuts)
+            prefs[Keys.WIDGET_LAYOUT_JSON] = SettingsJson.toJson(s.widgetLayout)
+            prefs[Keys.GRID_COLS]          = s.gridSize.cols
+            prefs[Keys.GRID_ROWS]          = s.gridSize.rows
             prefs[Keys.CAR_PLAY_PACKAGE]      = s.carPlayPackage
             prefs[Keys.ANDROID_AUTO_PACKAGE]  = s.androidAutoPackage
             prefs[Keys.USE_GRADIENT]       = s.useGradient
@@ -182,15 +161,45 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.PIP_APP_PACKAGE]    = s.pipAppPackage
             prefs[Keys.RADIO_PACKAGE]      = s.radioPackage
             prefs[Keys.ONBOARDING_COMPLETED] = s.onboardingCompleted
-            prefs[Keys.SHOW_VITALS]        = s.showVitals
-            prefs[Keys.SHOW_TRIP_TRACKER]  = s.showTripTracker
             prefs[Keys.COMPASS_OFFSET]     = s.compassOffset
-            prefs[Keys.SHOW_SOUNDBOARD]    = s.showSoundboard
-            prefs[Keys.SOUNDBOARD_PADS_JSON] = gson.toJson(s.soundboardPads)
+            prefs[Keys.SOUNDBOARD_PADS_JSON] = SettingsJson.toJson(s.soundboardPads)
             prefs[Keys.VITALS_AS_BARS]     = s.vitalsAsBars
             prefs[Keys.SPEEDOMETER_DIGITAL_ONLY] = s.speedometerDigitalOnly
             prefs[Keys.GRADIENT_DIRECTION] = s.gradientDirection.name
             prefs[Keys.USE_CUSTOM_BG_COLOR] = s.useCustomBackgroundColor
+            prefs[Keys.NIGHT_COLORS]       = ColorOverrides.encode(s.nightColors)
+            prefs[Keys.DAY_COLORS]         = ColorOverrides.encode(s.dayColors)
+            prefs[Keys.LOCK_WHILE_DRIVING] = s.lockWhileDriving
+    }
+
+    /** Every stored setting as a backup file (see [SettingsBackup]). */
+    suspend fun exportBackup(appVersion: String): String {
+        val values = context.dataStore.data.first().asMap().mapKeys { it.key.name }
+        return SettingsBackup.encode(values, System.currentTimeMillis(), appVersion)
+    }
+
+    /**
+     * Replaces all settings with a backup's, keeping the current wallpaper. The result is loaded inside the same
+     * transaction; if a value has the wrong type for this version, that throws and nothing is changed.
+     */
+    suspend fun restoreBackup(values: Map<String, Any>) {
+        context.dataStore.edit { prefs ->
+            val wallpaper = prefs[Keys.WALLPAPER_URI]
+            prefs.clear()
+            for ((k, v) in values) when (v) {
+                is Boolean -> prefs[booleanPreferencesKey(k)] = v
+                is Int -> prefs[intPreferencesKey(k)] = v
+                is Long -> prefs[longPreferencesKey(k)] = v
+                is Float -> prefs[floatPreferencesKey(k)] = v
+                is Double -> prefs[doublePreferencesKey(k)] = v
+                is String -> prefs[stringPreferencesKey(k)] = v
+                is Set<*> -> prefs[stringSetPreferencesKey(k)] = v.filterIsInstance<String>().toSet()
+            }
+            wallpaper?.let { prefs[Keys.WALLPAPER_URI] = it }
+            try { readSettings(prefs) } catch (e: Exception) {
+                throw IllegalArgumentException("The backup doesn't match this version of the launcher", e)
+            }
+        }
     }
 
     suspend fun resetToDefaults() {

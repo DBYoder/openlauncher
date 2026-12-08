@@ -1,5 +1,7 @@
 package com.openlauncher.app
 
+import com.openlauncher.app.ui.theme.LauncherTheme
+import com.openlauncher.app.data.colorOverrides
 import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -18,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.openlauncher.app.ui.components.SimulatedDriveBanner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.openlauncher.app.data.DayNightMode
@@ -58,6 +62,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         hideSystemBars()
+        com.openlauncher.app.trip.TripStore.init(this)
 
         setContent {
             val settingsLoaded by vm.settingsLoaded.collectAsStateWithLifecycle()
@@ -73,6 +78,11 @@ class MainActivity : ComponentActivity() {
             val isData      by vm.isData.collectAsStateWithLifecycle()
             val isDayModeVM by vm.isDayMode.collectAsStateWithLifecycle()
             val hardwareRadio by vm.hardwareRadio.collectAsStateWithLifecycle()
+            val editingLocked by vm.editingLocked.collectAsStateWithLifecycle()
+            val simulatingDrive by vm.simulatingDrive.collectAsStateWithLifecycle()
+            val lockedToast = {
+                android.widget.Toast.makeText(this, "Editing is locked while driving", android.widget.Toast.LENGTH_SHORT).show()
+            }
             val systemIsDark = isSystemInDarkTheme()
             val isDayMode = if (settings.dayNightMode == DayNightMode.SYSTEM) !systemIsDark else isDayModeVM
             val pickerSlot      by vm.shortcutPickerSlot.collectAsStateWithLifecycle()
@@ -113,7 +123,8 @@ class MainActivity : ComponentActivity() {
                     textScale  = settings.textScale,
                     appFont    = settings.appFont,
                     isDayMode  = isDayMode,
-                    useCustomBg = settings.useCustomBackgroundColor
+                    useCustomBg = settings.useCustomBackgroundColor,
+                    colorOverrides = settings.colorOverrides(isDayMode)
                 ) {
                 if (!settings.onboardingCompleted) {
                     OnboardingScreen(
@@ -141,7 +152,7 @@ class MainActivity : ComponentActivity() {
                         }
 
                         val isBottomBar    = settings.sidebarPosition == SidebarPosition.BOTTOM
-                        val layoutDivColor = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF1A1A1A)
+                        val layoutDivColor = LauncherTheme.colors.divider
 
                         val sidebarContent: @Composable () -> Unit = {
                             val sidebarDensity = Density(
@@ -168,10 +179,10 @@ class MainActivity : ComponentActivity() {
                                             vm.launchApp(shortcut.packageName)
                                         }
                                     },
-                                    onShortcutLongPress  = { slot -> vm.startShortcutPicker(slot) },
-                                    onShortcutRemove     = { slot -> vm.removeShortcut(slot) },
-                                    onShortcutSetIcon    = { slot, icon -> vm.setShortcutIcon(slot, icon) },
-                                    onReorder            = { from, to -> vm.reorderShortcut(from, to) }
+                                    onShortcutLongPress  = { slot -> if (editingLocked) lockedToast() else vm.startShortcutPicker(slot) },
+                                    onShortcutRemove     = { slot -> if (editingLocked) lockedToast() else vm.removeShortcut(slot) },
+                                    onShortcutSetIcon    = { slot, icon -> if (editingLocked) lockedToast() else vm.setShortcutIcon(slot, icon) },
+                                    onReorder            = { from, to -> if (editingLocked) lockedToast() else vm.reorderShortcut(from, to) }
                                 )
                             }
                         }
@@ -229,7 +240,8 @@ class MainActivity : ComponentActivity() {
                                         onRadioCycleFm        = { vm.radioCycleFm() },
                                         onRadioSwitchAm       = { vm.radioSwitchAm() },
                                         onRadioTune           = { band, freq -> vm.radioTune(band, freq) },
-                                        onAssignRadio         = { vm.startRadioPicker() }
+                                        onAssignRadio         = { vm.startRadioPicker() },
+                                        editingLocked         = editingLocked
                                     )
 
                                     NavDestination.APP_LIBRARY -> AppLibraryScreen(
@@ -254,7 +266,10 @@ class MainActivity : ComponentActivity() {
                                         settings = settings,
                                         accent   = accent,
                                         onUpdate = { block -> vm.updateSettings(block) },
-                                        onReset  = { vm.resetSettings() }
+                                        onReset  = { vm.resetSettings() },
+                                        editingLocked = editingLocked,
+                                        simulatingDrive = simulatingDrive,
+                                        onSimulatedDrive = { on -> if (on) vm.startSimulatedDrive() else vm.stopSimulatedDrive() }
                                     )
                                 }
                             }
@@ -284,6 +299,14 @@ class MainActivity : ComponentActivity() {
                                     sidebarContent()
                                 }
                             }
+                        }
+
+                        // Always reachable, even with Settings locked by the simulated drive itself
+                        if (simulatingDrive) {
+                            SimulatedDriveBanner(
+                                onStop   = { vm.stopSimulatedDrive() },
+                                modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter).padding(top = 6.dp)
+                            )
                         }
                     }
                 }

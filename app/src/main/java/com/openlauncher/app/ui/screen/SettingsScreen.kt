@@ -1,11 +1,15 @@
 package com.openlauncher.app.ui.screen
 
+import com.openlauncher.app.ui.theme.LauncherTheme
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import android.widget.Toast
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -32,9 +36,28 @@ import com.openlauncher.app.data.SidebarPosition
 import com.openlauncher.app.data.ShortcutConfig
 import com.openlauncher.app.data.GradientDirection
 import com.openlauncher.app.data.UnitSystem
+import com.openlauncher.app.data.GridSize
+import com.openlauncher.app.data.withGridSize
+import com.openlauncher.app.data.ColorRole
+import com.openlauncher.app.data.ThemeJson
+import com.openlauncher.app.data.SettingsBackup
+import com.openlauncher.app.data.SettingsRepository
+import com.openlauncher.app.util.appVersionName
+import com.openlauncher.app.util.CrashLog
+import com.openlauncher.app.OpenLauncherApp
+import com.openlauncher.app.data.colorOverrides
+import com.openlauncher.app.data.withColorOverride
+import androidx.compose.ui.graphics.compositeOver
 import com.openlauncher.app.ui.theme.LocalDayMode
 import com.openlauncher.app.util.SunriseSunset
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.openlauncher.app.trip.Gpx
+import com.openlauncher.app.trip.TripStore
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.delay
 import com.openlauncher.app.ui.components.ColorPickerDialog
 import com.openlauncher.app.ui.components.ConfirmDialog
@@ -47,6 +70,9 @@ fun SettingsScreen(
     accent: Color,
     onUpdate: (AppSettings.() -> AppSettings) -> Unit,
     onReset: () -> Unit,
+    editingLocked: Boolean = false,
+    simulatingDrive: Boolean = false,
+    onSimulatedDrive: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -55,6 +81,95 @@ fun SettingsScreen(
     var showBgPicker          by remember { mutableStateOf(false) }
     var showGradientEndPicker by remember { mutableStateOf(false) }
     var showFontColorPicker   by remember { mutableStateOf(false) }
+    var showColorRoles        by remember { mutableStateOf(false) }
+    var editingRole           by remember { mutableStateOf<ColorRole?>(null) }
+    var showCrashLog          by remember { mutableStateOf(false) }
+    var crashLogVersion       by remember { mutableStateOf(0) }
+    // Developer options stay hidden until the version line is tapped 7 times (like Android's build number)
+    var versionTaps           by remember { mutableStateOf(0) }
+    val showDeveloper = versionTaps >= 7 || simulatingDrive
+
+    val scope = rememberCoroutineScope()
+    var pendingGpx by remember { mutableStateOf<String?>(null) }
+    val gpxExporter = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/gpx+xml")
+    ) { uri: Uri? ->
+        val gpx = pendingGpx
+        pendingGpx = null
+        if (uri == null || gpx == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(gpx.toByteArray()) } }.isSuccess
+            }
+            Toast.makeText(context, if (ok) "Trip saved" else "Couldn't save the trip", Toast.LENGTH_SHORT).show()
+        }
+    }
+    val settingsRepo = remember { SettingsRepository(context) }
+    var pendingRestore by remember { mutableStateOf<Map<String, Any>?>(null) }
+    val backupExporter = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val json = settingsRepo.exportBackup(context.appVersionName())
+                    context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(json.toByteArray()) }
+                }.isSuccess
+            }
+            Toast.makeText(context, if (ok) "Settings backed up" else "Couldn't save the backup", Toast.LENGTH_SHORT).show()
+        }
+    }
+    val backupImporter = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)!!.use { input ->
+                        val bytes = input.readNBytesCompat(2 * 1024 * 1024 + 1)
+                        if (bytes.size > 2 * 1024 * 1024) null else SettingsBackup.decode(bytes.decodeToString())
+                    }
+                }.getOrNull()
+            }
+            when (result) {
+                is SettingsBackup.Result.Loaded -> pendingRestore = result.values
+                is SettingsBackup.Result.Rejected -> Toast.makeText(context, result.reason, Toast.LENGTH_SHORT).show()
+                null -> Toast.makeText(context, "Couldn't read that file", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    val themeExporter = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val ok = runCatching {
+            context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(ThemeJson.export(settings).toByteArray()) }
+        }.isSuccess
+        Toast.makeText(context, if (ok) "Theme saved" else "Couldn't save the theme", Toast.LENGTH_SHORT).show()
+    }
+    val themeImporter = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val text = runCatching {
+            context.contentResolver.openInputStream(uri)!!.use { input ->
+                // A theme is a couple of KB; refuse anything large rather than reading it all
+                val bytes = input.readNBytesCompat(256 * 1024 + 1)
+                if (bytes.size > 256 * 1024) null else bytes.decodeToString()
+            }
+        }.getOrNull()
+        val message = when (val result = text?.let { ThemeJson.import(it, settings) }) {
+            is ThemeJson.Result.Loaded -> {
+                onUpdate { (ThemeJson.import(text, this) as? ThemeJson.Result.Loaded)?.settings ?: this }
+                "Loaded theme: ${result.name}"
+            }
+            is ThemeJson.Result.Rejected -> result.reason
+            null -> "Couldn't read that file"
+        }
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
 
     // OpenDocument (not GetContent): only SAF document URIs carry a persistable
     // grant, so this is what actually keeps the wallpaper readable after reboot
@@ -73,6 +188,14 @@ fun SettingsScreen(
 
     val isDayMode = LocalDayMode.current
     val screenBg  = MaterialTheme.colorScheme.background
+
+    // Moving off closes any open picker or dialog; the overlay below blocks the rest
+    LaunchedEffect(editingLocked) {
+        if (editingLocked) {
+            showResetDialog = false; showAccentPicker = false; showBgPicker = false; showGradientEndPicker = false
+            showFontColorPicker = false; editingRole = null; pendingRestore = null
+        }
+    }
 
     Box(
         modifier = modifier
@@ -248,9 +371,9 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value         = nameInput,
                         onValueChange = { nameInput = it },
-                        placeholder   = { Text("MY CAR", color = if (isDayMode) Color(0xFF999999) else Color(0xFF444444), fontSize = 12.sp) },
+                        placeholder   = { Text("MY CAR", color = LauncherTheme.colors.label, fontSize = 12.sp) },
                         singleLine    = true,
-                        textStyle     = LocalTextStyle.current.copy(fontSize = 12.sp, color = if (isDayMode) Color(0xFF111111) else Color.White),
+                        textStyle     = LocalTextStyle.current.copy(fontSize = 12.sp, color = LauncherTheme.colors.content),
                         colors        = outlinedFieldColors(accent),
                         modifier      = Modifier.width(140.dp)
                     )
@@ -260,6 +383,18 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
+
+            SettingsDivider()
+
+            SettingsRow(
+                label    = "Lock While Driving",
+                sublabel = "Block layout, shortcut and Settings changes above 10 km/h",
+                icon     = Icons.Default.Lock
+            ) {
+                Switch(checked = settings.lockWhileDriving,
+                    onCheckedChange = { onUpdate { copy(lockWhileDriving = it) } },
+                    colors = switchColors(accent))
             }
 
             SettingsDivider()
@@ -463,7 +598,7 @@ fun SettingsScreen(
                     if (settings.useGradient) {
                         androidx.compose.material3.Icon(
                             Icons.Default.ArrowForward, null,
-                            tint = if (isDayMode) Color(0xFF999999) else Color(0xFF555555), modifier = Modifier.size(14.dp)
+                            tint = LauncherTheme.colors.icon, modifier = Modifier.size(14.dp)
                         )
                         // End color swatch
                         Box(
@@ -510,6 +645,61 @@ fun SettingsScreen(
                         .clickable { showFontColorPicker = true }
                 )
             }
+
+            SettingsDivider()
+
+            // Color Engine: per-role overrides for the current mode
+            val overrides = settings.colorOverrides(isDayMode)
+            SettingsRow(
+                label    = "Colour Roles",
+                sublabel = (if (isDayMode) "Day" else "Night") + " mode · " +
+                           if (overrides.isEmpty()) "theme defaults" else "${overrides.size} of ${ColorRole.entries.size} changed",
+                icon     = Icons.Default.Tune
+            ) {
+                if (overrides.isNotEmpty()) {
+                    TextButton(
+                        onClick = { onUpdate { if (isDayMode) copy(dayColors = emptyMap()) else copy(nightColors = emptyMap()) } },
+                        contentPadding = PaddingValues(horizontal = 6.dp),
+                        modifier = Modifier.height(28.dp)
+                    ) { Text("RESET ALL", color = accent, fontSize = 9.sp, letterSpacing = 1.sp) }
+                }
+                IconButton(onClick = { showColorRoles = !showColorRoles }) {
+                    Icon(
+                        if (showColorRoles) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        contentDescription = if (showColorRoles) "Hide colour roles" else "Show colour roles",
+                        tint = LauncherTheme.colors.contentSecondary
+                    )
+                }
+            }
+            if (showColorRoles) {
+                ColorRoleList(
+                    overrides = overrides,
+                    accent = accent,
+                    onEdit = { editingRole = it },
+                    onClear = { role -> onUpdate { withColorOverride(isDayMode, role, null) } }
+                )
+            }
+
+            SettingsDivider()
+
+            // Theming Engine: save / load the look as a JSON file
+            SettingsButton(
+                label    = "Export Theme",
+                sublabel = "Save colours, background, font and colour roles to a file",
+                icon     = Icons.Default.Upload,
+                accent   = accent,
+                onClick  = { themeExporter.launch("openlauncher-theme.json") }
+            )
+
+            SettingsDivider()
+
+            SettingsButton(
+                label    = "Import Theme",
+                sublabel = "Load a theme file; layout and shortcuts stay as they are",
+                icon     = Icons.Default.Download,
+                accent   = accent,
+                onClick  = { themeImporter.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+            )
 
             SettingsDivider()
 
@@ -657,6 +847,33 @@ fun SettingsScreen(
                     modifier      = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                 )
             }
+
+            SettingsDivider()
+
+            // Wide head units (e.g. 1920×720) have room for more columns than the 3×2 default.
+            // Shrinking the grid moves widgets into the space left; those with no room are switched off.
+            val grid = settings.gridSize
+            SettingsRow(
+                label    = "Home Grid",
+                sublabel = "${grid.cols} × ${grid.rows}  — columns × rows",
+                icon     = Icons.Default.GridView
+            ) {
+                GridStepper(
+                    label   = "COLS",
+                    value   = grid.cols,
+                    range   = GridSize.COLS,
+                    accent  = accent,
+                    onValue = { c -> onUpdate { withGridSize(GridSize.clamped(c, gridSize.rows)) } }
+                )
+                Spacer(Modifier.width(12.dp))
+                GridStepper(
+                    label   = "ROWS",
+                    value   = grid.rows,
+                    range   = GridSize.ROWS,
+                    accent  = accent,
+                    onValue = { r -> onUpdate { withGridSize(GridSize.clamped(gridSize.cols, r)) } }
+                )
+            }
         }
 
         // ── GPS & Calibration ───────────────────────────────────────────────
@@ -745,15 +962,43 @@ fun SettingsScreen(
             }
         }
 
+        // ── Trip ─────────────────────────────────────────────────────────────
+        SettingsSection("Trip") {
+            SettingsButton(
+                label    = "Export Trip (GPX)",
+                sublabel = "Save the current trip's route for Google Earth, Strava or any map app",
+                icon     = Icons.Default.Map,
+                accent   = accent,
+                onClick  = {
+                    scope.launch {
+                        val now = System.currentTimeMillis()
+                        val gpx = withContext(Dispatchers.IO) {
+                            val events = TripStore.events()
+                            val start = events.firstOrNull()?.timeMs ?: now
+                            Gpx.build(events, "Trip " + SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(start)))
+                                ?.let { it to start }
+                        }
+                        if (gpx == null) {
+                            Toast.makeText(context, "The current trip has no GPS points yet", Toast.LENGTH_SHORT).show()
+                        } else {
+                            pendingGpx = gpx.first
+                            gpxExporter.launch("trip-" + SimpleDateFormat("yyyy-MM-dd-HHmm", Locale.US).format(Date(gpx.second)) + ".gpx")
+                        }
+                    }
+                }
+            )
+        }
+
         // ── Updates ──────────────────────────────────────────────────────────
         SettingsSection("Updates") {
             SettingsButton(
                 label    = "Check for Updates",
-                sublabel = "View releases on GitHub",
+                sublabel = "Latest trip-dashboard build on GitHub",
                 icon     = Icons.Default.SystemUpdate,
                 accent   = accent,
                 onClick  = {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/dw2lam/openlauncher/releases"))
+                    // This fork's sideload builds, not upstream's releases (which would not install over them)
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/DBYoder/openlauncher/releases/tag/trip-dashboard-latest"))
                     context.startActivity(intent)
                 }
             )
@@ -761,6 +1006,35 @@ fun SettingsScreen(
 
         // ── Maintenance ──────────────────────────────────────────────────────
         SettingsSection("Maintenance") {
+            val crashes = remember(crashLogVersion) { OpenLauncherApp.crashLog(context).read() }
+            SettingsButton(
+                label    = "Crash Log",
+                sublabel = if (crashes.isEmpty()) "No crashes recorded"
+                           else "${crashes.size} saved · last ${CrashLog.format(crashes.last().timeMs)}",
+                icon     = Icons.Default.BugReport,
+                accent   = accent,
+                onClick  = { showCrashLog = true }
+            )
+            SettingsDivider()
+            SettingsButton(
+                label    = "Back Up Settings",
+                sublabel = "Save layout, widgets, shortcuts, soundboard and look to a file",
+                icon     = Icons.Default.Save,
+                accent   = accent,
+                onClick  = {
+                    val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                    backupExporter.launch("openlauncher-backup-$day.json")
+                }
+            )
+            SettingsDivider()
+            SettingsButton(
+                label    = "Restore Settings",
+                sublabel = "Replace all settings with a backup (the wallpaper stays)",
+                icon     = Icons.Default.Restore,
+                accent   = accent,
+                onClick  = { backupImporter.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+            )
+            SettingsDivider()
             Spacer(Modifier.height(8.dp))
             Button(
                 onClick  = { showResetDialog = true },
@@ -775,18 +1049,36 @@ fun SettingsScreen(
             Spacer(Modifier.height(8.dp))
         }
 
+        if (showDeveloper) {
+            SettingsSection("Developer") {
+                SettingsRow(
+                    label    = "Simulated Drive",
+                    sublabel = "Plays a 9-minute fake drive (town, a red light, highway) through the speedometer, " +
+                        "trip and driving lock. Real GPS is ignored until it ends.",
+                    icon     = Icons.Default.DirectionsCar
+                ) {
+                    Switch(checked = simulatingDrive, onCheckedChange = onSimulatedDrive, colors = switchColors(accent))
+                }
+            }
+        }
+
         Spacer(Modifier.height(32.dp))
 
         Text(
-            text          = "v0.0.5  ·  Made by David Lam  ·  2026",
-            color         = if (isDayMode) Color(0xFFAAAAAA) else Color(0xFF2A2A2A),
+            text          = "v${context.appVersionName()}  ·  Made by David Lam  ·  2026",
+            color         = LauncherTheme.colors.label,
             fontSize      = 10.sp,
             letterSpacing = 1.sp,
             modifier      = Modifier
                 .align(Alignment.CenterHorizontally)
+                .clickable {
+                    versionTaps++
+                    if (versionTaps == 7) Toast.makeText(context, "Developer options shown", Toast.LENGTH_SHORT).show()
+                }
                 .padding(bottom = 16.dp)
         )
     }
+    if (editingLocked) DrivingLockOverlay(Modifier.matchParentSize())
     } // end Box
 
     // ── Dialogs ──────────────────────────────────────────────────────────────
@@ -849,9 +1141,184 @@ fun SettingsScreen(
             onDismiss       = { showFontColorPicker = false }
         )
     }
+
+    pendingRestore?.let { values ->
+        ConfirmDialog(
+            title        = "Restore Settings",
+            message      = "Replace all current settings with the ${values.size} saved in this backup? Your wallpaper stays as it is.",
+            confirmLabel = "Restore",
+            onConfirm    = {
+                pendingRestore = null
+                scope.launch {
+                    val error = runCatching { settingsRepo.restoreBackup(values) }.exceptionOrNull()
+                    Toast.makeText(context, error?.message ?: "Settings restored", Toast.LENGTH_LONG).show()
+                }
+            },
+            onDismiss    = { pendingRestore = null }
+        )
+    }
+
+    if (showCrashLog) {
+        val log = remember { OpenLauncherApp.crashLog(context) }
+        val report = remember(crashLogVersion) { log.report() }
+        CrashLogDialog(
+            report    = report,
+            accent    = accent,
+            onShare   = {
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "Open Launcher crash log")
+                    putExtra(Intent.EXTRA_TEXT, report)
+                }
+                runCatching { context.startActivity(Intent.createChooser(send, "Share crash log").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            },
+            onCopy    = {
+                val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Open Launcher crash log", report))
+                Toast.makeText(context, "Crash log copied", Toast.LENGTH_SHORT).show()
+            },
+            onClear   = { log.clear(); crashLogVersion++; showCrashLog = false },
+            onDismiss = { showCrashLog = false }
+        )
+    }
+
+    editingRole?.let { role ->
+        val day = LocalDayMode.current
+        // Night roles are often translucent; start the picker from the colour as it actually appears
+        val shown = LauncherTheme.colors[role].compositeOver(MaterialTheme.colorScheme.background)
+        ColorPickerDialog(
+            title           = role.title,
+            initialColor    = shown,
+            onColorSelected = { c -> onUpdate { withColorOverride(day, role, c.toArgb()) } },
+            onDismiss       = { editingRole = null }
+        )
+    }
+}
+
+/** Covers Settings while the car moves and swallows every touch. */
+@Composable
+private fun DrivingLockOverlay(modifier: Modifier) {
+    val colors = LauncherTheme.colors
+    Box(
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.92f))
+            .pointerInput(Unit) {
+                awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Icons.Default.Lock, null, tint = colors.icon, modifier = Modifier.size(28.dp))
+            Text("SETTINGS ARE LOCKED WHILE DRIVING", color = colors.content, fontSize = 12.sp, letterSpacing = 2.sp)
+            Text("They unlock a few seconds after you stop.", color = colors.contentSecondary, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+private fun CrashLogDialog(
+    report: String,
+    accent: Color,
+    onShare: () -> Unit,
+    onCopy: () -> Unit,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = LauncherTheme.colors
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor   = colors.surface,
+        title = { Text("Crash Log", color = colors.content, fontSize = 15.sp) },
+        text = {
+            if (report.isEmpty()) {
+                Text("No crashes recorded.", color = colors.contentSecondary, fontSize = 12.sp)
+            } else {
+                Text(
+                    report,
+                    color      = colors.contentSecondary,
+                    fontSize   = 9.sp,
+                    lineHeight = 12.sp,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    modifier   = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())
+                )
+            }
+        },
+        confirmButton = {
+            Row {
+                if (report.isNotEmpty()) {
+                    TextButton(onClick = onShare) { Text("SHARE", color = accent, fontSize = 11.sp, letterSpacing = 1.sp) }
+                    TextButton(onClick = onCopy)  { Text("COPY", color = accent, fontSize = 11.sp, letterSpacing = 1.sp) }
+                    TextButton(onClick = onClear) { Text("CLEAR", color = colors.danger, fontSize = 11.sp, letterSpacing = 1.sp) }
+                }
+                TextButton(onClick = onDismiss) { Text("CLOSE", color = colors.contentSecondary, fontSize = 11.sp, letterSpacing = 1.sp) }
+            }
+        }
+    )
+}
+
+/** One row per colour role: its current colour, a reset when overridden, tap to change. */
+@Composable
+private fun ColorRoleList(
+    overrides: Map<ColorRole, Int>,
+    accent: Color,
+    onEdit: (ColorRole) -> Unit,
+    onClear: (ColorRole) -> Unit
+) {
+    val colors = LauncherTheme.colors
+    val background = MaterialTheme.colorScheme.background
+    Column(Modifier.fillMaxWidth().padding(start = 32.dp, bottom = 6.dp)) {
+        ColorRole.entries.forEach { role ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onEdit(role) }
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(colors[role].compositeOver(background))
+                        .border(0.5.dp, colors.border, RoundedCornerShape(5.dp))
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(role.title, color = colors.content, fontSize = 12.sp)
+                    Text(role.description, color = colors.label, fontSize = 10.sp)
+                }
+                if (role in overrides) {
+                    TextButton(
+                        onClick = { onClear(role) },
+                        contentPadding = PaddingValues(horizontal = 6.dp),
+                        modifier = Modifier.height(26.dp)
+                    ) { Text("DEFAULT", color = accent, fontSize = 9.sp, letterSpacing = 1.sp) }
+                }
+            }
+        }
+    }
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
+
+@Composable
+private fun GridStepper(label: String, value: Int, range: IntRange, accent: Color, onValue: (Int) -> Unit) {
+    val isDayMode = LocalDayMode.current
+    val textColor = LauncherTheme.colors.content
+    val dimColor  = LauncherTheme.colors.disabled
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, color = dimColor, fontSize = 8.sp, letterSpacing = 1.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { onValue(value - 1) }, enabled = value > range.first, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Default.Remove, "Fewer", tint = if (value > range.first) accent else dimColor, modifier = Modifier.size(16.dp))
+            }
+            Text("$value", color = textColor, fontSize = 14.sp, modifier = Modifier.widthIn(min = 16.dp))
+            IconButton(onClick = { onValue(value + 1) }, enabled = value < range.last, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Default.Add, "More", tint = if (value < range.last) accent else dimColor, modifier = Modifier.size(16.dp))
+            }
+        }
+    }
+}
 
 @Composable
 private fun SettingsSection(
@@ -859,8 +1326,8 @@ private fun SettingsSection(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val isDayMode     = LocalDayMode.current
-    val sectionColor  = if (isDayMode) Color(0xFF888888) else Color(0xFF3A3A3A)
-    val dividerColor  = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF1E1E1E)
+    val sectionColor  = LauncherTheme.colors.label
+    val dividerColor  = LauncherTheme.colors.border
     Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
         Text(
             text          = title.uppercase(),
@@ -883,8 +1350,8 @@ private fun SettingsRow(
     content: @Composable RowScope.() -> Unit
 ) {
     val isDayMode   = LocalDayMode.current
-    val labelColor  = if (isDayMode) Color(0xFF111111) else Color(0xFFDDDDDD)
-    val subColor    = if (isDayMode) Color(0xFF888888) else Color(0xFF444444)
+    val labelColor  = LauncherTheme.colors.content
+    val subColor    = LauncherTheme.colors.label
     val iconTint    = if (isDayMode) Color(0xFF777777) else MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
     Row(
         modifier = Modifier
@@ -912,9 +1379,9 @@ private fun ColumnScope.SettingsButton(
     onClick: () -> Unit
 ) {
     val isDayMode  = LocalDayMode.current
-    val labelColor = if (isDayMode) Color(0xFF111111) else Color(0xFFDDDDDD)
-    val subColor   = if (isDayMode) Color(0xFF888888) else Color(0xFF444444)
-    val chevronC   = if (isDayMode) Color(0xFFBBBBBB) else Color(0xFF2A2A2A)
+    val labelColor = LauncherTheme.colors.content
+    val subColor   = LauncherTheme.colors.label
+    val chevronC   = LauncherTheme.colors.border
     val iconTint   = if (isDayMode) Color(0xFF777777) else MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
     Row(
         modifier = Modifier
@@ -937,14 +1404,14 @@ private fun ColumnScope.SettingsButton(
 @Composable
 private fun ColumnScope.SettingsDivider() {
     val isDayMode = LocalDayMode.current
-    HorizontalDivider(color = if (isDayMode) Color(0xFFDDDDDD) else Color(0xFF141414))
+    HorizontalDivider(color = LauncherTheme.colors.divider)
 }
 
 @Composable
 private fun outlinedFieldColors(accent: Color): androidx.compose.material3.TextFieldColors {
     val isDayMode = LocalDayMode.current
-    val textColor = if (isDayMode) Color(0xFF111111) else Color.White
-    val borderU   = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF2A2A2A)
+    val textColor = LauncherTheme.colors.content
+    val borderU   = LauncherTheme.colors.border
     return OutlinedTextFieldDefaults.colors(
         focusedBorderColor   = accent,
         unfocusedBorderColor = borderU,
@@ -952,7 +1419,7 @@ private fun outlinedFieldColors(accent: Color): androidx.compose.material3.TextF
         unfocusedTextColor   = textColor,
         cursorColor          = accent,
         focusedLabelColor    = accent,
-        unfocusedLabelColor  = if (isDayMode) Color(0xFF888888) else Color(0xFF666666)
+        unfocusedLabelColor  = LauncherTheme.colors.contentSecondary
     )
 }
 
@@ -962,9 +1429,9 @@ private fun switchColors(accent: Color): androidx.compose.material3.SwitchColors
     return SwitchDefaults.colors(
         checkedThumbColor    = if (isDayMode) Color.White else Color.Black,
         checkedTrackColor    = accent,
-        uncheckedThumbColor  = if (isDayMode) Color(0xFFBBBBBB) else Color(0xFF888888),
-        uncheckedTrackColor  = if (isDayMode) Color(0xFFDDDDDD) else Color(0xFF1E1E1E),
-        uncheckedBorderColor = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF3A3A3A)
+        uncheckedThumbColor  = LauncherTheme.colors.contentSecondary,
+        uncheckedTrackColor  = LauncherTheme.colors.divider,
+        uncheckedBorderColor = LauncherTheme.colors.border
     )
 }
 
@@ -974,7 +1441,7 @@ private fun sliderColors(accent: Color): androidx.compose.material3.SliderColors
     return SliderDefaults.colors(
         thumbColor         = accent,
         activeTrackColor   = accent,
-        inactiveTrackColor = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF2A2A2A)
+        inactiveTrackColor = LauncherTheme.colors.border
     )
 }
 
@@ -983,4 +1450,16 @@ private fun fontDisplayName(font: AppFont): String = when (font) {
     AppFont.SYSTEM          -> "System"
     AppFont.JETBRAINS_MONO  -> "JetBrains Mono"
     AppFont.SOURCE_CODE_PRO -> "Source Code Pro"
+}
+
+/** Reads at most [limit] bytes (InputStream.readNBytes needs API 33; minSdk is 21). */
+private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    while (out.size() < limit) {
+        val n = read(buffer, 0, minOf(buffer.size, limit - out.size()))
+        if (n < 0) break
+        out.write(buffer, 0, n)
+    }
+    return out.toByteArray()
 }

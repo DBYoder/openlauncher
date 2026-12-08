@@ -1,5 +1,6 @@
 package com.openlauncher.app.ui.widget
 
+import com.openlauncher.app.ui.theme.LauncherTheme
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -33,8 +34,8 @@ fun AltimeterWidget(
     isDayMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val iconTint = if (isDayMode) Color(0xFF333333) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.85f)
-    val labelColor = if (isDayMode) Color(0xFF888888) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.30f)
+    val iconTint = LauncherTheme.colors.content
+    val labelColor = LauncherTheme.colors.label
     val context = LocalContext.current
 
     // Accelerometer sensor state
@@ -126,7 +127,7 @@ fun AltimeterWidget(
                     val unit = if (isMetric) "m" else "ft"
                     "%,.0f %s".format(altVal, unit)
                 } else "—",
-                color = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground,
+                color = LauncherTheme.colors.content,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
             )

@@ -1,5 +1,6 @@
 package com.openlauncher.app.ui.screen
 
+import com.openlauncher.app.ui.theme.LauncherTheme
 import android.content.res.Configuration
 import androidx.compose.animation.*
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -35,10 +36,12 @@ import androidx.compose.ui.zIndex
 import kotlin.math.roundToInt
 import com.openlauncher.app.data.AppSettings
 import com.openlauncher.app.data.ClockStyle
-import com.openlauncher.app.data.computeWidgetMove
-import com.openlauncher.app.data.GRID_COLS
-import com.openlauncher.app.data.GRID_ROWS
+import com.openlauncher.app.data.GridSize
+import com.openlauncher.app.data.grid
 import com.openlauncher.app.data.WidgetConfig
+import com.openlauncher.app.data.WidgetGrid
+import com.openlauncher.app.data.WidgetType
+import com.openlauncher.app.data.activeWidgetIds
 import com.openlauncher.app.model.NowPlayingState
 import com.openlauncher.app.model.WeatherState
 import com.openlauncher.app.ui.theme.LocalDayMode
@@ -48,49 +51,17 @@ import com.openlauncher.app.util.LocationData
 
 private val WIDGET_RADIUS = RoundedCornerShape(0.dp)
 
-private data class WidgetTypeInfo(
-    val id: String,
-    val label: String,
-    val icon: ImageVector,
-    val description: String
-)
-
-private val ALL_WIDGET_TYPES = listOf(
-    WidgetTypeInfo("CLOCK",       "CLOCK",       Icons.Default.AccessTime,  "Time & date"),
-    WidgetTypeInfo("WEATHER",     "WEATHER",     Icons.Default.Cloud,       "Current conditions"),
-    WidgetTypeInfo("NOW_PLAYING", "NOW PLAYING", Icons.Default.MusicNote,   "Media controls"),
-    WidgetTypeInfo("TELEMETRY",   "COMPASS",     Icons.Default.Explore,     "Speed & heading"),
-    WidgetTypeInfo("ALTIMETER",   "ALTIMETER",   Icons.Default.FlightTakeoff, "Roll, pitch & altitude"),
-    WidgetTypeInfo("SPEEDOMETER", "SPEED",       Icons.Default.Speed,         "GPS speed"),
-    WidgetTypeInfo("VITALS",      "VITALS",      Icons.Default.Dns,           "Head Unit Health / Vitals"),
-    WidgetTypeInfo("TRIP_TRACKER", "TRIP TRACKER", Icons.Default.Map,          "Trip logs & stats"),
-    WidgetTypeInfo("SOUNDBOARD",  "SOUNDBOARD",  Icons.Default.Piano,         "Custom sound pads")
-)
-
-private fun canAddWidget(settings: com.openlauncher.app.data.AppSettings): Boolean {
-    val visibleIds = buildSet {
-        if (settings.showClock) add("CLOCK")
-        if (settings.showWeather) add("WEATHER")
-        if (settings.showNowPlaying) add("NOW_PLAYING")
-        if (settings.showTelemetry) add("TELEMETRY")
-        if (settings.showAltimeter) add("ALTIMETER")
-        if (settings.showSpeedometer) add("SPEEDOMETER")
-        if (settings.showVitals) add("VITALS")
-        if (settings.showTripTracker) add("TRIP_TRACKER")
-        if (settings.showSoundboard) add("SOUNDBOARD")
-    }
-    val activeWidgets = settings.widgetLayout.filter { it.enabled && it.id in visibleIds }
-    val occupied = buildSet<Pair<Int, Int>> {
-        activeWidgets.forEach { w ->
-            for (dx in 0 until w.spanX) for (dy in 0 until w.spanY) add(w.gridX + dx to w.gridY + dy)
-        }
-    }
-    val hasFreeCell = (0 until com.openlauncher.app.data.GRID_ROWS).any { r ->
-        (0 until com.openlauncher.app.data.GRID_COLS).any { c -> (c to r) !in occupied }
-    }
-    // Also true if any active widget spans >1 cell and can be shrunk to make room
-    val hasShrinkable = activeWidgets.any { it.spanX * it.spanY > 1 }
-    return hasFreeCell || hasShrinkable
+/** Library icon for each widget. Exhaustive on purpose: a new WidgetType will not compile without one. */
+private fun WidgetType.icon(): ImageVector = when (this) {
+    WidgetType.CLOCK        -> Icons.Default.AccessTime
+    WidgetType.WEATHER      -> Icons.Default.Cloud
+    WidgetType.NOW_PLAYING  -> Icons.Default.MusicNote
+    WidgetType.TELEMETRY    -> Icons.Default.Explore
+    WidgetType.ALTIMETER    -> Icons.Default.FlightTakeoff
+    WidgetType.SPEEDOMETER  -> Icons.Default.Speed
+    WidgetType.VITALS       -> Icons.Default.Dns
+    WidgetType.TRIP_TRACKER -> Icons.Default.Map
+    WidgetType.SOUNDBOARD   -> Icons.Default.Piano
 }
 
 @Composable
@@ -124,7 +95,7 @@ fun HomeScreen(
     onSetVitalsAsBars: (Boolean) -> Unit = {},
     onSetSpeedometerDigitalOnly: (Boolean) -> Unit = {},
     onUpdateSoundPad: (index: Int, pad: com.openlauncher.app.data.SoundPadConfig) -> Unit = { _, _ -> },
-    hardwareRadio: com.openlauncher.app.viewmodel.LauncherViewModel.HardwareRadioState? = null,
+    hardwareRadio: com.openlauncher.app.model.HardwareRadioState? = null,
     onLaunchHardwareRadio: () -> Unit = {},
     onStopHardwareRadio: () -> Unit = {},
     onRadioSeekUp: () -> Unit = {},
@@ -133,6 +104,7 @@ fun HomeScreen(
     onRadioSwitchAm: () -> Unit = {},
     onRadioTune: (band: String, freq: Float) -> Unit = { _, _ -> },
     onAssignRadio: () -> Unit = {},
+    editingLocked: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val accent       = Color(settings.accentColor)
@@ -149,8 +121,8 @@ fun HomeScreen(
         else         -> MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)
     }
     val headerTextColor   = if (isDayMode) Color(0xFF111111) else accent
-    val statusIconColor   = if (isDayMode) Color(0xFF444444) else Color(0xFF666666)
-    val controlIconColor  = if (isDayMode) Color(0xFF666666) else Color(0xFF444444)
+    val statusIconColor   = LauncherTheme.colors.icon
+    val controlIconColor  = LauncherTheme.colors.icon
 
     var resizingId    by remember { mutableStateOf<String?>(null) }
     var contextMenuId by remember { mutableStateOf<String?>(null) }
@@ -159,6 +131,14 @@ fun HomeScreen(
     val isLandscape      = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     var editMode         by remember { mutableStateOf(false) }
     var widgetLibraryOpen by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val showLocked = {
+        android.widget.Toast.makeText(context, "Editing is locked while driving", android.widget.Toast.LENGTH_SHORT).show()
+    }
+    // Moving off closes whatever was being edited
+    LaunchedEffect(editingLocked) {
+        if (editingLocked) { editMode = false; contextMenuId = null; resizingId = null; widgetLibraryOpen = false }
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
 
@@ -202,7 +182,7 @@ fun HomeScreen(
                     Spacer(Modifier.width(2.dp))
                 }
                 IconButton(
-                    onClick  = { editMode = !editMode },
+                    onClick  = { if (editingLocked && !editMode) showLocked() else editMode = !editMode },
                     modifier = Modifier.size(28.dp)
                 ) {
                     Icon(
@@ -215,7 +195,7 @@ fun HomeScreen(
             }
         }
 
-        HorizontalDivider(color = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF141414))
+        HorizontalDivider(color = LauncherTheme.colors.divider)
 
         // ── Widget Grid ─────────────────────────────────────────────────────
         BoxWithConstraints(
@@ -223,8 +203,10 @@ fun HomeScreen(
                 .fillMaxSize()
                 .padding(gap)
         ) {
-            val cellW = (maxWidth  - gap * (GRID_COLS - 1)) / GRID_COLS
-            val cellH = (maxHeight - gap * (GRID_ROWS - 1)) / GRID_ROWS
+            val gridCols = settings.gridSize.cols
+            val gridRows = settings.gridSize.rows
+            val cellW = (maxWidth  - gap * (gridCols - 1)) / gridCols
+            val cellH = (maxHeight - gap * (gridRows - 1)) / gridRows
             val density = LocalDensity.current
             val cellStepXPx = with(density) { (cellW + gap).toPx() }
             val cellStepYPx = with(density) { (cellH + gap).toPx() }
@@ -233,20 +215,10 @@ fun HomeScreen(
             // (LauncherViewModel.moveWidgetConfig) computes against settings flags
             // only, so dropping it here would make the drop ghost and the committed
             // layout disagree. With no data the cell renders fully transparent.
-            val visibleIds = buildSet {
-                if (settings.showClock) add("CLOCK")
-                if (settings.showWeather) add("WEATHER")
-                if (settings.showNowPlaying) add("NOW_PLAYING")
-                if (settings.showTelemetry) add("TELEMETRY")
-                if (settings.showAltimeter) add("ALTIMETER")
-                if (settings.showSpeedometer) add("SPEEDOMETER")
-                if (settings.showVitals) add("VITALS")
-                if (settings.showTripTracker) add("TRIP_TRACKER")
-                if (settings.showSoundboard) add("SOUNDBOARD")
-            }
+            val visibleIds = settings.activeWidgetIds()
 
             // Keep only visible widgets exactly as configured in settings, allowing explicit resizing to dictate layout
-            val visible = settings.widgetLayout.filter { it.enabled && it.id in visibleIds }
+            val visible = WidgetGrid.visible(settings.widgetLayout, visibleIds)
             val rendered = visible
 
             // ── Drag state ───────────────────────────────────────────────────
@@ -256,15 +228,15 @@ fun HomeScreen(
             // Compute snap target for the widget being dragged (uses original spanX)
             val draggingOriginal = if (draggingId != null) visible.find { it.id == draggingId } else null
             val targetGridX = draggingOriginal?.let {
-                (it.gridX + (dragOffsetPx.x / cellStepXPx).roundToInt()).coerceIn(0, GRID_COLS - it.spanX)
+                (it.gridX + (dragOffsetPx.x / cellStepXPx).roundToInt()).coerceIn(0, gridCols - it.spanX)
             }
             val targetGridY = draggingOriginal?.let {
-                (it.gridY + (dragOffsetPx.y / cellStepYPx).roundToInt()).coerceIn(0, GRID_ROWS - it.spanY)
+                (it.gridY + (dragOffsetPx.y / cellStepYPx).roundToInt()).coerceIn(0, gridRows - it.spanY)
             }
 
             // Compute proposed layout (push preview) while dragging
             val proposedLayout = if (draggingOriginal != null && targetGridX != null && targetGridY != null)
-                computeWidgetMove(visible, draggingOriginal.id, targetGridX, targetGridY)
+                settings.grid.moveActive(visible, draggingOriginal.id, targetGridX, targetGridY)
             else null
 
             // Drop ghost — rendered before widgets so it appears beneath them
@@ -309,17 +281,8 @@ fun HomeScreen(
                 val width  = cellW * w.spanX + gap * (w.spanX - 1)
                 val height = cellH * w.spanY + gap * (w.spanY - 1)
 
-                val label = when (w.id) {
-                    "CLOCK"       -> clockTimeLabel(Calendar.getInstance())
-                    "WEATHER"     -> "WEATHER"
-                    "NOW_PLAYING" -> "NOW PLAYING"
-                    "TELEMETRY"   -> "COMPASS"
-                    "ALTIMETER"   -> "ALTIMETER"
-                    "SPEEDOMETER" -> "SPEED"
-                    "TRIP_TRACKER" -> "TRIP"
-                    "SOUNDBOARD"  -> "SOUND"
-                    else          -> w.id
-                }
+                val type  = WidgetType.fromId(w.id)
+                val label = if (type == WidgetType.CLOCK) clockTimeLabel(Calendar.getInstance()) else type?.shortLabel ?: w.id
 
                 // Original (pre-auto-expand) spanX needed for drag boundary clamping
                 val origSpanX  = visible.find { it.id == w.id }?.spanX ?: 1
@@ -351,7 +314,7 @@ fun HomeScreen(
                             indication        = null,
                             interactionSource = remember { MutableInteractionSource() },
                             onClick           = { if (editMode) contextMenuId = w.id },
-                            onLongClick       = { if (!editMode) contextMenuId = w.id }
+                            onLongClick       = { if (editingLocked) showLocked() else if (!editMode) contextMenuId = w.id }
                         )
                         .then(
                             if (editMode) Modifier.pointerInput(editMode, w.id, w.gridX, w.gridY) {
@@ -375,9 +338,9 @@ fun HomeScreen(
                                     onDragEnd = {
                                         if (hasSignificantDrag) {
                                             val newX = (w.gridX + (dragOffsetPx.x / cellStepXPx).roundToInt())
-                                                .coerceIn(0, GRID_COLS - origSpanX)
+                                                .coerceIn(0, gridCols - origSpanX)
                                             val newY = (w.gridY + (dragOffsetPx.y / cellStepYPx).roundToInt())
-                                                .coerceIn(0, GRID_ROWS - w.spanY)
+                                                .coerceIn(0, gridRows - w.spanY)
                                             onMoveWidget(w.id, newX, newY)
                                         } else {
                                             contextMenuId = w.id
@@ -393,21 +356,21 @@ fun HomeScreen(
                             } else Modifier
                         )
                 ) {
-                    when (w.id) {
-                        "CLOCK" -> ClockWidget(
+                    when (type) {
+                        WidgetType.CLOCK -> ClockWidget(
                             style      = settings.clockStyle,
                             accent     = accent,
                             isDayMode  = isDayMode,
                             modifier   = Modifier.fillMaxSize()
                         )
-                        "WEATHER" -> WeatherWidget(
+                        WidgetType.WEATHER -> WeatherWidget(
                             state      = weather,
                             accent     = accent,
                             metric     = settings.unitSystem.name == "METRIC",
                             isDayMode  = isDayMode,
                             modifier   = Modifier.fillMaxSize()
                         )
-                        "NOW_PLAYING" -> NowPlayingWidget(
+                        WidgetType.NOW_PLAYING -> NowPlayingWidget(
                             state               = nowPlaying,
                             accent              = accent,
                             carPlayPackage      = settings.carPlayPackage,
@@ -431,21 +394,21 @@ fun HomeScreen(
                             onRadioTune           = onRadioTune,
                             onAssignRadio         = onAssignRadio
                         )
-                        "TELEMETRY" -> TelemetryWidget(
+                        WidgetType.TELEMETRY -> TelemetryWidget(
                             location  = location,
                             bearing   = (bearing + settings.compassOffset + 360f) % 360f,
                             accent    = accent,
                             isDayMode = isDayMode,
                             modifier  = Modifier.fillMaxSize()
                         )
-                        "ALTIMETER" -> AltimeterWidget(
+                        WidgetType.ALTIMETER -> AltimeterWidget(
                             location  = location,
                             isMetric  = settings.unitSystem == com.openlauncher.app.data.UnitSystem.METRIC,
                             accent    = accent,
                             isDayMode = isDayMode,
                             modifier  = Modifier.fillMaxSize()
                         )
-                        "SPEEDOMETER" -> SpeedometerWidget(
+                        WidgetType.SPEEDOMETER -> SpeedometerWidget(
                             location  = location,
                             isMetric  = settings.unitSystem == com.openlauncher.app.data.UnitSystem.METRIC,
                             accent    = accent,
@@ -453,20 +416,20 @@ fun HomeScreen(
                             digitalOnly = settings.speedometerDigitalOnly,
                             modifier  = Modifier.fillMaxSize()
                         )
-                        "VITALS" -> VitalsWidget(
+                        WidgetType.VITALS -> VitalsWidget(
                             accent    = accent,
                             isDayMode = isDayMode,
                             asBars    = settings.vitalsAsBars,
                             modifier  = Modifier.fillMaxSize()
                         )
-                        "TRIP_TRACKER" -> TripTrackerWidget(
+                        WidgetType.TRIP_TRACKER -> TripTrackerWidget(
                             location  = location,
                             isMetric  = settings.unitSystem == com.openlauncher.app.data.UnitSystem.METRIC,
                             accent    = accent,
                             isDayMode = isDayMode,
                             modifier  = Modifier.fillMaxSize()
                         )
-                        "SOUNDBOARD" -> SoundboardWidget(
+                        WidgetType.SOUNDBOARD -> SoundboardWidget(
                             pads      = settings.soundboardPads,
                             accent    = accent,
                             isDayMode = isDayMode,
@@ -474,6 +437,7 @@ fun HomeScreen(
                             onUpdatePad = onUpdateSoundPad,
                             modifier  = Modifier.fillMaxSize()
                         )
+                        null -> {} // unreachable: ids this version does not know are never in the visible set
                     }
 
                     // Label — hide when album art fills the widget background
@@ -530,6 +494,7 @@ fun HomeScreen(
         if (config != null) {
             WidgetResizeDialog(
                 config    = config,
+                gridSize  = settings.gridSize,
                 accent    = accent,
                 isDayMode = isDayMode,
                 onDismiss = { resizingId = null },
@@ -577,9 +542,9 @@ private fun WidgetContextMenu(
     onSetSpeedometerDigitalOnly: (Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val menuBg    = if (isDayMode) Color(0xFFFFFFFF) else Color(0xFF111111)
-    val menuBorder = if (isDayMode) Color(0xFFDDE1E5) else Color(0xFF1E1E1E)
-    val menuDivider = if (isDayMode) Color(0xFFF1F3F5) else Color(0xFF1A1A1A)
+    val menuBg    = LauncherTheme.colors.surface
+    val menuBorder = LauncherTheme.colors.border
+    val menuDivider = LauncherTheme.colors.divider
     Dialog(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -589,7 +554,7 @@ private fun WidgetContextMenu(
                 .padding(vertical = 4.dp)
                 .width(200.dp)
         ) {
-            val inactiveMenuTint = if (isDayMode) Color(0xFF777777) else Color(0xFF555555)
+            val inactiveMenuTint = LauncherTheme.colors.icon
             ContextRow("RESIZE", Icons.Default.OpenWith, accent, onResize, isDayMode = isDayMode)
             if (widgetId == "CLOCK") {
                 HorizontalDivider(color = menuDivider)
@@ -699,6 +664,7 @@ private fun ContextRow(
 @Composable
 private fun WidgetResizeDialog(
     config: WidgetConfig,
+    gridSize: GridSize,
     accent: Color,
     isDayMode: Boolean,
     onDismiss: () -> Unit,
@@ -707,12 +673,12 @@ private fun WidgetResizeDialog(
     var spanX by remember { mutableStateOf(config.spanX) }
     var spanY by remember { mutableStateOf(config.spanY) }
 
-    val maxSpanX = GRID_COLS - config.gridX
-    val maxSpanY = GRID_ROWS - config.gridY
+    val maxSpanX = gridSize.cols - config.gridX
+    val maxSpanY = gridSize.rows - config.gridY
 
-    val dialogBg     = if (isDayMode) Color(0xFFFFFFFF) else MaterialTheme.colorScheme.background
-    val dialogText   = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
-    val cancelColor  = if (isDayMode) Color(0xFF6C757D) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+    val dialogBg     = LauncherTheme.colors.surface
+    val dialogText   = LauncherTheme.colors.content
+    val cancelColor  = LauncherTheme.colors.contentSecondary
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -755,10 +721,10 @@ private fun SpanRow(
     isDayMode: Boolean,
     onChange: (Int) -> Unit
 ) {
-    val textColor   = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
-    val dimColor    = if (isDayMode) Color(0xFF495057) else Color(0xFF666666)
-    val disabledC   = if (isDayMode) Color(0xFFCED4DA) else Color(0xFF333333)
-    val inactiveBg  = if (isDayMode) Color(0xFFE9ECEF) else Color(0xFF2A2A2A)
+    val textColor   = LauncherTheme.colors.content
+    val dimColor    = LauncherTheme.colors.contentSecondary
+    val disabledC   = LauncherTheme.colors.disabled
+    val inactiveBg  = LauncherTheme.colors.surfaceVariant
     Row(
         verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -824,23 +790,13 @@ private fun WidgetLibraryDialog(
     onRemove: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val dialogBg    = if (isDayMode) Color(0xFFEEEEEE) else Color(0xFF0C0C0C)
-    val dialogBorder = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF1E1E1E)
-    val titleColor  = if (isDayMode) Color(0xFF495057) else Color(0xFF555555)
-    val closeColor  = if (isDayMode) Color(0xFF495057) else Color(0xFF444444)
+    val dialogBg    = LauncherTheme.colors.surface
+    val dialogBorder = LauncherTheme.colors.border
+    val titleColor  = LauncherTheme.colors.label
+    val closeColor  = LauncherTheme.colors.icon
 
-    val activeIds = buildSet {
-        if (settings.showClock) add("CLOCK")
-        if (settings.showWeather) add("WEATHER")
-        if (settings.showNowPlaying) add("NOW_PLAYING")
-        if (settings.showTelemetry) add("TELEMETRY")
-        if (settings.showAltimeter) add("ALTIMETER")
-        if (settings.showSpeedometer) add("SPEEDOMETER")
-        if (settings.showVitals) add("VITALS")
-        if (settings.showTripTracker) add("TRIP_TRACKER")
-        if (settings.showSoundboard) add("SOUNDBOARD")
-    }
-    val canAdd = canAddWidget(settings)
+    val activeIds = settings.activeWidgetIds()
+    val canAdd = settings.grid.canAdd(settings.widgetLayout, activeIds)
 
     Dialog(onDismissRequest = onDismiss) {
         Column(
@@ -873,7 +829,7 @@ private fun WidgetLibraryDialog(
                 verticalArrangement   = Arrangement.spacedBy(6.dp),
                 modifier              = Modifier.fillMaxWidth()
             ) {
-                items(ALL_WIDGET_TYPES) { info ->
+                items(WidgetType.entries) { info ->
                     val isActive = info.id in activeIds
                     WidgetLibraryCard(
                         info     = info,
@@ -889,7 +845,7 @@ private fun WidgetLibraryDialog(
             if (!canAdd) {
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text          = "ALL ${GRID_COLS * GRID_ROWS} CELLS OCCUPIED — REMOVE A WIDGET TO ADD MORE",
+                    text          = "ALL ${settings.gridSize.cells} CELLS OCCUPIED — REMOVE A WIDGET TO ADD MORE",
                     color         = if (isDayMode) Color(0xFFE03131) else Color(0xFF3A3A3A),
                     fontSize      = 8.sp,
                     letterSpacing = 1.sp,
@@ -903,7 +859,7 @@ private fun WidgetLibraryDialog(
 
 @Composable
 private fun WidgetLibraryCard(
-    info: WidgetTypeInfo,
+    info: WidgetType,
     isActive: Boolean,
     canAdd: Boolean,
     accent: Color,
@@ -911,10 +867,10 @@ private fun WidgetLibraryCard(
     onToggle: () -> Unit
 ) {
     val enabled    = isActive || canAdd
-    val cardBorder = if (isActive) accent else if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF1A1A1A)
-    val cardBg     = if (isActive) accent.copy(alpha = 0.15f) else if (isDayMode) Color(0xFFFFFFFF) else Color(0xFF0E0E0E)
-    val iconTint   = if (isActive) accent else if (isDayMode) Color(0xFF495057) else Color(0xFF333333)
-    val labelColor = if (isActive) accent else if (isDayMode) Color(0xFF212529) else Color(0xFF3A3A3A)
+    val cardBorder = if (isActive) accent else LauncherTheme.colors.divider
+    val cardBg     = if (isActive) accent.copy(alpha = 0.15f) else LauncherTheme.colors.surface
+    val iconTint   = if (isActive) accent else LauncherTheme.colors.icon
+    val labelColor = if (isActive) accent else LauncherTheme.colors.contentSecondary
 
     Column(
         modifier = Modifier
@@ -928,10 +884,10 @@ private fun WidgetLibraryCard(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Icon(info.icon, null, tint = iconTint, modifier = Modifier.size(18.dp))
+        Icon(info.icon(), null, tint = iconTint, modifier = Modifier.size(18.dp))
         Spacer(Modifier.height(5.dp))
         Text(
-            text          = info.label,
+            text          = info.title,
             color         = labelColor,
             fontSize      = 7.sp,
             letterSpacing = 1.sp,
@@ -948,8 +904,8 @@ private fun WidgetLibraryCard(
             },
             color         = when {
                 isActive -> accent.copy(alpha = 0.75f)
-                !canAdd  -> if (isDayMode) Color(0xFFADB5BD) else Color(0xFF282828)
-                else     -> if (isDayMode) Color(0xFF495057) else Color(0xFF3A3A3A)
+                !canAdd  -> LauncherTheme.colors.disabled
+                else     -> LauncherTheme.colors.icon
             },
             fontSize      = 6.sp,
             letterSpacing = 1.sp,
