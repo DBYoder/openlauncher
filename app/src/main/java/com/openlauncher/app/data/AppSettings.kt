@@ -88,7 +88,9 @@ data class AppSettings(
     val useCustomBackgroundColor: Boolean = false,
     // Color Engine: per-role overrides (ARGB), kept separately for night and day
     val nightColors: Map<ColorRole, Int> = emptyMap(),
-    val dayColors: Map<ColorRole, Int> = emptyMap()
+    val dayColors: Map<ColorRole, Int> = emptyMap(),
+    // Lock layout and Settings changes while the car is moving
+    val lockWhileDriving: Boolean = true
 )
 
 fun defaultShortcuts() = listOf(

@@ -20,6 +20,7 @@ import com.openlauncher.app.data.WidgetType
 import com.openlauncher.app.data.withWidgetVisible
 import com.openlauncher.app.data.defaultShortcuts
 import com.openlauncher.app.util.SunriseSunset
+import com.openlauncher.app.util.DrivingLock
 import com.openlauncher.app.model.AppInfo
 import com.openlauncher.app.model.NavDestination
 import com.openlauncher.app.model.NowPlayingState
@@ -284,6 +285,25 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun startLocationUpdates() = locationMgr.start()
     fun stopLocationUpdates()  = locationMgr.stop()
 
+    // ── Driving lock ──────────────────────────────────────────────────────────
+    // Editing (layout, shortcuts, Settings) is locked while the car moves; see DrivingLock for the thresholds.
+    private val drivingLock = DrivingLock()
+    private val _moving = MutableStateFlow(false)
+    val editingLocked: StateFlow<Boolean> = combine(_moving, settings) { moving, s -> moving && s.lockWhileDriving }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    private fun startDrivingLock() {
+        // Both run on the main thread, so the lock is never updated from two threads at once
+        viewModelScope.launch {
+            locationMgr.location.collect { loc ->
+                if (loc != null) _moving.value = drivingLock.onFix(loc.speedMps, System.currentTimeMillis())
+            }
+        }
+        viewModelScope.launch {
+            while (true) { delay(1_000); _moving.value = drivingLock.tick(System.currentTimeMillis()) }
+        }
+    }
+
     // ── Weather ───────────────────────────────────────────────────────────────
     // Declared after minuteTicker: properties initialise in order.
     private val weatherController = WeatherController(application, viewModelScope, locationMgr.location, minuteTicker)
@@ -353,5 +373,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         refreshConnectivity()
         radio.start()
         weatherController.start()
+        startDrivingLock()
     }
 }

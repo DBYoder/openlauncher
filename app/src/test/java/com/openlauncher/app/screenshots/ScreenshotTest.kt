@@ -161,6 +161,10 @@ abstract class ScreenshotTest {
         SettingsScreen(settings = AppSettings(), accent = accent, onUpdate = {}, onReset = {}, modifier = Modifier.fillMaxSize())
     }
 
+    @Test fun settingsLockedWhileDriving() = shootEach("settings_locked", 900.dp, 720.dp) { _ ->
+        SettingsScreen(settings = AppSettings(), accent = accent, onUpdate = {}, onReset = {}, editingLocked = true, modifier = Modifier.fillMaxSize())
+    }
+
     private fun shootEach(name: String, width: Dp, height: Dp, content: @Composable (isDayMode: Boolean) -> Unit) {
         compose.mainClock.autoAdvance = false // widgets run clock loops; never wait for them to go idle
         compose.setContent {

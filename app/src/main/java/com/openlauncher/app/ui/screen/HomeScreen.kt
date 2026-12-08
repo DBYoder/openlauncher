@@ -104,6 +104,7 @@ fun HomeScreen(
     onRadioSwitchAm: () -> Unit = {},
     onRadioTune: (band: String, freq: Float) -> Unit = { _, _ -> },
     onAssignRadio: () -> Unit = {},
+    editingLocked: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val accent       = Color(settings.accentColor)
@@ -130,6 +131,14 @@ fun HomeScreen(
     val isLandscape      = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     var editMode         by remember { mutableStateOf(false) }
     var widgetLibraryOpen by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val showLocked = {
+        android.widget.Toast.makeText(context, "Editing is locked while driving", android.widget.Toast.LENGTH_SHORT).show()
+    }
+    // Moving off closes whatever was being edited
+    LaunchedEffect(editingLocked) {
+        if (editingLocked) { editMode = false; contextMenuId = null; resizingId = null; widgetLibraryOpen = false }
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
 
@@ -173,7 +182,7 @@ fun HomeScreen(
                     Spacer(Modifier.width(2.dp))
                 }
                 IconButton(
-                    onClick  = { editMode = !editMode },
+                    onClick  = { if (editingLocked && !editMode) showLocked() else editMode = !editMode },
                     modifier = Modifier.size(28.dp)
                 ) {
                     Icon(
@@ -305,7 +314,7 @@ fun HomeScreen(
                             indication        = null,
                             interactionSource = remember { MutableInteractionSource() },
                             onClick           = { if (editMode) contextMenuId = w.id },
-                            onLongClick       = { if (!editMode) contextMenuId = w.id }
+                            onLongClick       = { if (editingLocked) showLocked() else if (!editMode) contextMenuId = w.id }
                         )
                         .then(
                             if (editMode) Modifier.pointerInput(editMode, w.id, w.gridX, w.gridY) {

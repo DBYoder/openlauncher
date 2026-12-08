@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -69,6 +70,7 @@ fun SettingsScreen(
     accent: Color,
     onUpdate: (AppSettings.() -> AppSettings) -> Unit,
     onReset: () -> Unit,
+    editingLocked: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -181,6 +183,14 @@ fun SettingsScreen(
 
     val isDayMode = LocalDayMode.current
     val screenBg  = MaterialTheme.colorScheme.background
+
+    // Moving off closes any open picker or dialog; the overlay below blocks the rest
+    LaunchedEffect(editingLocked) {
+        if (editingLocked) {
+            showResetDialog = false; showAccentPicker = false; showBgPicker = false; showGradientEndPicker = false
+            showFontColorPicker = false; editingRole = null; pendingRestore = null
+        }
+    }
 
     Box(
         modifier = modifier
@@ -368,6 +378,18 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
+
+            SettingsDivider()
+
+            SettingsRow(
+                label    = "Lock While Driving",
+                sublabel = "Block layout, shortcut and Settings changes above 10 km/h",
+                icon     = Icons.Default.Lock
+            ) {
+                Switch(checked = settings.lockWhileDriving,
+                    onCheckedChange = { onUpdate { copy(lockWhileDriving = it) } },
+                    colors = switchColors(accent))
             }
 
             SettingsDivider()
@@ -1034,6 +1056,7 @@ fun SettingsScreen(
                 .padding(bottom = 16.dp)
         )
     }
+    if (editingLocked) DrivingLockOverlay(Modifier.matchParentSize())
     } // end Box
 
     // ── Dialogs ──────────────────────────────────────────────────────────────
@@ -1147,6 +1170,26 @@ fun SettingsScreen(
             onColorSelected = { c -> onUpdate { withColorOverride(day, role, c.toArgb()) } },
             onDismiss       = { editingRole = null }
         )
+    }
+}
+
+/** Covers Settings while the car moves and swallows every touch. */
+@Composable
+private fun DrivingLockOverlay(modifier: Modifier) {
+    val colors = LauncherTheme.colors
+    Box(
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.92f))
+            .pointerInput(Unit) {
+                awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Icons.Default.Lock, null, tint = colors.icon, modifier = Modifier.size(28.dp))
+            Text("SETTINGS ARE LOCKED WHILE DRIVING", color = colors.content, fontSize = 12.sp, letterSpacing = 2.sp)
+            Text("They unlock a few seconds after you stop.", color = colors.contentSecondary, fontSize = 11.sp)
+        }
     }
 }
 

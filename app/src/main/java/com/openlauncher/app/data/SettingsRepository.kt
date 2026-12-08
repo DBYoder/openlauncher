@@ -51,6 +51,7 @@ class SettingsRepository(private val context: Context) {
         val USE_CUSTOM_BG_COLOR   = booleanPreferencesKey("use_custom_bg_color")
         val NIGHT_COLORS          = stringPreferencesKey("color_roles_night")
         val DAY_COLORS            = stringPreferencesKey("color_roles_day")
+        val LOCK_WHILE_DRIVING    = booleanPreferencesKey("lock_while_driving")
     }
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data
@@ -114,7 +115,8 @@ class SettingsRepository(private val context: Context) {
                 gradientDirection = prefs[Keys.GRADIENT_DIRECTION]?.let { runCatching { GradientDirection.valueOf(it) }.getOrNull() } ?: defaults.gradientDirection,
                 useCustomBackgroundColor = prefs[Keys.USE_CUSTOM_BG_COLOR] ?: defaults.useCustomBackgroundColor,
                 nightColors      = ColorOverrides.decode(prefs[Keys.NIGHT_COLORS]),
-                dayColors        = ColorOverrides.decode(prefs[Keys.DAY_COLORS])
+                dayColors        = ColorOverrides.decode(prefs[Keys.DAY_COLORS]),
+                lockWhileDriving = prefs[Keys.LOCK_WHILE_DRIVING] ?: defaults.lockWhileDriving
             )
     }
 
@@ -167,6 +169,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.USE_CUSTOM_BG_COLOR] = s.useCustomBackgroundColor
             prefs[Keys.NIGHT_COLORS]       = ColorOverrides.encode(s.nightColors)
             prefs[Keys.DAY_COLORS]         = ColorOverrides.encode(s.dayColors)
+            prefs[Keys.LOCK_WHILE_DRIVING] = s.lockWhileDriving
     }
 
     /** Every stored setting as a backup file (see [SettingsBackup]). */

@@ -23,6 +23,12 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
 | 12 | Configurable grid size (3x2 fixed today) for wide head units | Medium-high on 1920x720 screens | M | Several resolutions | [x] |
 | 13 | Split `LauncherViewModel` (radio, weather, apps) into repositories, incrementally | Low now, pays off over time | L | Smoke test | [x] |
 | 14 | Colour roles for the leftovers and the onboarding screen, so the Color Engine reaches everything | Medium | S | Visual | [x] |
+| 15 | Version numbers from CI (build number + commit shown in Settings) | Medium: know which build is installed | XS | No | [x] |
+| 16 | On-device crash log (Settings > Maintenance) | High while builds change often | S | Force a crash | [x] |
+| 17 | R8-optimised release APK, same key, published next to the debug APK | High: smoother on a head unit | S | Install, use every screen | [x] |
+| 18 | Export the current trip as GPX | Medium | S | Export after a drive | [x] |
+| 19 | Full settings backup and restore | Medium: survives factory resets | S | Back up, reset, restore | [x] |
+| 20 | Lock editing while driving (10 km/h, unlocks 3 s after stopping) | Medium: safety | S | Drive | [x] |
 | - | Offline weather via FM RDS/TMC (upstream roadmap) | - | - | - | [-] |
 
 ## Notes
@@ -94,6 +100,13 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
   white text on accent buttons, album-art overlays, the trip widget's LCD skin, the Vitals amber/red warning levels,
   the compass cardinal letters, the sidebar's translucent panel over the wallpaper, the full-grid warning and the green
   "granted" state in onboarding.
+- **#15–#20 (not on the upstream roadmap):** CI numbers builds `1000 + run` (`0.0.5-trip.<run> (<commit>)`). Crashes
+  are saved by an uncaught-exception handler (last five, readable and shareable in Settings). The release APK is
+  shrunk and optimised by R8 but keeps names (`-dontobfuscate`) so crash traces stay readable; CI publishes it as
+  `openlauncher-trip.apk` and keeps the debug APK as a fallback. GPX export writes one track segment per stretch of
+  driving. Backups store every preference with its type and are checked by loading them inside the restore
+  transaction; the wallpaper is not included. The driving lock (`DrivingLock`) needs a GPS fix, so it never locks
+  without one and unlocks if fixes stop for 15 s; it can be switched off in Settings > Vehicle.
 - **Dropped: RDS weather.** Android has no public API for RDS data; vendor radio apps expose at most the station name
   and radio text; TMC is essentially gone in North America and paid or encrypted elsewhere; RDS does not carry weather
   forecasts. #5 (cached forecast) is the realistic offline improvement.
