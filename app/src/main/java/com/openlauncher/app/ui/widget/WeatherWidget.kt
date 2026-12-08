@@ -24,8 +24,8 @@ fun WeatherWidget(
     isDayMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val contentColor = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
-    val subColor     = if (isDayMode) Color(0xFF888888) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+    val contentColor = LauncherTheme.colors.content
+    val subColor     = LauncherTheme.colors.contentSecondary
 
     // Saved readings are shown offline; say how old they are once that matters
     val now by produceState(System.currentTimeMillis()) {

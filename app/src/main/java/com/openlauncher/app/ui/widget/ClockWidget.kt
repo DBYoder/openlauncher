@@ -36,8 +36,8 @@ fun ClockWidget(
         }
     }
 
-    val contentColor = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
-    val subColor     = if (isDayMode) Color(0xFF888888) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+    val contentColor = LauncherTheme.colors.content
+    val subColor     = LauncherTheme.colors.contentSecondary
 
     Box(modifier = modifier) {
         when (style) {
@@ -78,8 +78,8 @@ private fun AnalogClock(cal: Calendar, accent: Color, isDayMode: Boolean = false
     val minute = cal.get(Calendar.MINUTE).toFloat()
     val second = cal.get(Calendar.SECOND).toFloat()
 
-    val ringColor = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF2A2A2A)
-    val minuteHandColor = if (isDayMode) Color(0xFF222222) else MaterialTheme.colorScheme.onBackground
+    val ringColor = LauncherTheme.colors.border
+    val minuteHandColor = LauncherTheme.colors.content
     val pivotBg = if (isDayMode) Color(0xFFEEEEEE) else Color(0xFF1E1E1E)
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -110,7 +110,7 @@ private fun AnalogClock(cal: Calendar, accent: Color, isDayMode: Boolean = false
                     color       = when {
                         isQuarter -> accent.copy(alpha = 0.9f)
                         isHour    -> if (isDayMode) Color(0xFF888888) else Color(0xFF555555)
-                        else      -> if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF2E2E2E)
+                        else      -> LauncherTheme.colors.border
                     },
                     start       = Offset(cx + cos(angle) * radius * inner, cy + sin(angle) * radius * inner),
                     end         = Offset(cx + cos(angle) * radius * 0.96f, cy + sin(angle) * radius * 0.96f),

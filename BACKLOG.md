@@ -16,8 +16,8 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
 | 6 | Trip widget: ask for the notification permission on Android 13+ when a trip starts | Medium: the "recording" notification is otherwise hidden | S | Yes | [x] |
 | 7 | Update the Compose BOM (2024.09) and related libraries | Low-medium: fixes and performance | S | Smoke test | [ ] deferred |
 | 8 | Launcher location: GPS every second, network fixes only as a fallback (re-scoped) | High: speedometer no longer stuck at the last speed when stopped; no drops to 0 mph / 0 m | S | Drive | [x] |
-| 9a | Screenshot previews in CI (Robolectric + Roborazzi), attached to the release | High: the only way to check visual changes without the head unit; prerequisite for #9 | M | No | [~] |
-| 9 | Semantic colour roles (replace ~250 hard-coded colours, 123 day/night pairs) | High: prerequisite for #10 and #11 | L | Visual check, day and night | [ ] |
+| 9a | Screenshot previews in CI (Robolectric + Roborazzi), attached to the release | High: the only way to check visual changes without the head unit; prerequisite for #9 | M | No | [x] |
+| 9 | Semantic colour roles (replace ~250 hard-coded colours, 123 day/night pairs) | High: prerequisite for #10 and #11 | L | Visual check, day and night | [~] widgets done |
 | 10 | Advanced Color Engine: per-role colour overrides in Settings (upstream roadmap) | Medium | M (after #9) | Visual | [ ] |
 | 11 | Theming Engine: export / import themes as JSON (upstream roadmap) | Medium | M (after #9, #10) | Visual | [ ] |
 | 12 | Configurable grid size (3x2 fixed today) for wide head units | Medium-high on 1920x720 screens | M | Several resolutions | [x] |
@@ -66,6 +66,13 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
   pairs, mostly used once or twice), so #9 will shift some greys slightly. Screenshots make that checkable. They run
   only with `-Pscreenshots`, in a CI step that cannot fail the build, and are attached to the release as
   `screenshot-*.png` (every widget, night and day, plus Settings).
+- **#9 colour roles:** `ui/theme/LauncherColors.kt` defines ten roles (content, contentSecondary, label, border, divider,
+  track, surface, surfaceVariant, disabled, danger), provided by `OpenLauncherTheme` and read with
+  `LauncherTheme.colors`. Night roles are the user's text colour at fixed strengths — what the widgets already did;
+  day roles are the most-used day greys. Step 1 converted 45 colour pairs in the nine widgets; deliberate one-offs (the
+  trip widget's LCD ghost digits and hardware-style buttons, album-art overlays) stay local. Next: Home screen,
+  Settings, sidebar, app library, onboarding — these used fixed greys in night mode, so they will start following the
+  font colour setting.
 - **Dropped: RDS weather.** Android has no public API for RDS data; vendor radio apps expose at most the station name
   and radio text; TMC is essentially gone in North America and paid or encrypted elsewhere; RDS does not carry weather
   forecasts. #5 (cached forecast) is the realistic offline improvement.

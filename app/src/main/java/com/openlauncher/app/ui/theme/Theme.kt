@@ -54,7 +54,8 @@ fun OpenLauncherTheme(
         onSurfaceVariant = TextMuted,
         outline          = DividerGray
     )
-    CompositionLocalProvider(LocalDayMode provides isDayMode) {
+    val roles = if (isDayMode) LauncherColors.day() else LauncherColors.night(textColor)
+    CompositionLocalProvider(LocalDayMode provides isDayMode, LocalLauncherColors provides roles) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography  = launcherTypography(fontBold, textScale, appFont.toFontFamily()),
