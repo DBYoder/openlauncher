@@ -125,6 +125,8 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
   parser, ~1-2 s on a head unit. It now loads off the main thread with the trip buttons disabled meanwhile, so no
   compaction. `ReplayCostTest` guards it.
 - **#26 upstream:** as of 2026-12-08 `dw2lam/openlauncher` has not moved since the fork, so nothing to merge.
+  Decision (2026-12-08): everything stays in this fork for now; no pull requests to `dw2lam/openlauncher`. The GPS
+  fix (b26b7ae) applies to upstream cleanly if that changes.
 - **Dropped: RDS weather.** Android has no public API for RDS data; vendor radio apps expose at most the station name
   and radio text; TMC is essentially gone in North America and paid or encrypted elsewhere; RDS does not carry weather
   forecasts. #5 (cached forecast) is the realistic offline improvement.
