@@ -23,6 +23,9 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v6
+      - name: Version code
+        # Minutes since 2026-01-01 UTC: always higher than any earlier build, from this or the stable workflow
+        run: echo "VERSION_CODE=$(( ($(date -u +%s) - 1767225600) / 60 ))" >> "$GITHUB_ENV"
       - name: Restore sideload signing key
         env:
           KEYSTORE_B64: ${{ secrets.SIDELOAD_KEYSTORE_B64 }}
@@ -77,8 +80,9 @@ jobs:
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk openlauncher-trip-debug.apk
           apks=openlauncher-trip-debug.apk
-          printf 'Version 0.0.5-trip.%s, built from commit %s (branch claude/trip-dashboard). Sideload only. Replaced on every push.\n\n' \
-            "$GITHUB_RUN_NUMBER" "${GITHUB_SHA::7}" > notes.md
+          printf 'Version 0.0.5-trip.%s, built from commit %s (branch claude/trip-dashboard). Sideload only. Replaced on every push.\n<!-- commit: %s -->\n\n' \
+            "$GITHUB_RUN_NUMBER" "${GITHUB_SHA::7}" "$GITHUB_SHA" > notes.md
+          printf 'A build that has been tried in the car is kept in the trip-dashboard-stable release.\n\n' >> notes.md
           if [ -f app/build/outputs/apk/release/app-release.apk ]; then
             cp app/build/outputs/apk/release/app-release.apk openlauncher-trip.apk
             apks="openlauncher-trip.apk $apks"

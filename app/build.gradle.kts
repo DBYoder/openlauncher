@@ -13,12 +13,16 @@ android {
         applicationId  = "com.openlauncher.app"
         minSdk         = 21
         targetSdk      = 36
-        // CI builds number themselves from the workflow run, so every sideloaded build is newer than the last one
-        // (Android refuses to install a lower versionCode over a higher one) and Settings shows which commit it is.
+        // Android refuses to install a lower versionCode over a higher one, so CI sets VERSION_CODE to the minutes since
+        // 2026-01-01 UTC: it rises with every build from any workflow, including a rollback rebuild of an older commit,
+        // which must install over newer builds without an uninstall (that would wipe settings and the trip).
+        // versionName says which build it is in Settings; the stable workflow sets BUILD_COMMIT / BUILD_LABEL when it
+        // rebuilds an older commit.
         val ciRun = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
-        val ciSha = System.getenv("GITHUB_SHA")?.take(7)
-        versionCode    = if (ciRun != null) 1000 + ciRun else 6
-        versionName    = if (ciRun != null) "0.0.5-trip.$ciRun ($ciSha)" else "0.0.5-local"
+        val ciSha = (System.getenv("BUILD_COMMIT") ?: System.getenv("GITHUB_SHA"))?.take(7)
+        val label = System.getenv("BUILD_LABEL") ?: "trip.$ciRun"
+        versionCode    = System.getenv("VERSION_CODE")?.toIntOrNull() ?: if (ciRun != null) 1000 + ciRun else 6
+        versionName    = if (ciRun != null) "0.0.5-$label ($ciSha)" else "0.0.5-local"
     }
 
     // Sideloaded test builds need the same key every time: Android refuses to install an update signed with a different
