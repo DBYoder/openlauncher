@@ -1,5 +1,6 @@
 package com.openlauncher.app.ui.screen
 
+import com.openlauncher.app.ui.theme.LauncherTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,11 +52,11 @@ fun AppLibraryScreen(
     val isDayMode     = LocalDayMode.current
     val screenBg      = MaterialTheme.colorScheme.background
     val headerColor   = MaterialTheme.colorScheme.onBackground
-    val placeholderC  = if (isDayMode) Color(0xFF999999) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
-    val dividerColor  = if (isDayMode) Color(0xFFCCCCCC) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f)
+    val placeholderC  = LauncherTheme.colors.contentSecondary
+    val dividerColor  = LauncherTheme.colors.divider
     val emptyColor    = if (isDayMode) Color(0xFF888888) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
     val fieldTextC    = MaterialTheme.colorScheme.onBackground
-    val fieldBorderU  = if (isDayMode) Color(0xFFCCCCCC) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f)
+    val fieldBorderU  = LauncherTheme.colors.border
 
     val anyPickerMode = isPickerMode || isCarPlayPickerMode
     var query     by remember { mutableStateOf("") }
@@ -200,8 +201,8 @@ private fun AppTile(
     onClick: () -> Unit
 ) {
     val isDayMode  = LocalDayMode.current
-    val tileBg     = if (isDayMode) Color(0xFFFFFFFF) else Color(0xFF0B0B0B)
-    val tileBorder = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF1A1A1A)
+    val tileBg     = LauncherTheme.colors.surface
+    val tileBorder = LauncherTheme.colors.divider
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,

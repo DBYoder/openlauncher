@@ -1,5 +1,6 @@
 package com.openlauncher.app.ui.screen
 
+import com.openlauncher.app.ui.theme.LauncherTheme
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -252,7 +253,7 @@ fun SettingsScreen(
                         onValueChange = { nameInput = it },
                         placeholder   = { Text("MY CAR", color = if (isDayMode) Color(0xFF999999) else Color(0xFF444444), fontSize = 12.sp) },
                         singleLine    = true,
-                        textStyle     = LocalTextStyle.current.copy(fontSize = 12.sp, color = if (isDayMode) Color(0xFF111111) else Color.White),
+                        textStyle     = LocalTextStyle.current.copy(fontSize = 12.sp, color = LauncherTheme.colors.content),
                         colors        = outlinedFieldColors(accent),
                         modifier      = Modifier.width(140.dp)
                     )
@@ -885,7 +886,7 @@ fun SettingsScreen(
 @Composable
 private fun GridStepper(label: String, value: Int, range: IntRange, accent: Color, onValue: (Int) -> Unit) {
     val isDayMode = LocalDayMode.current
-    val textColor = if (isDayMode) Color(0xFF111111) else Color(0xFFDDDDDD)
+    val textColor = LauncherTheme.colors.content
     val dimColor  = if (isDayMode) Color(0xFFBBBBBB) else Color(0xFF333333)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, color = dimColor, fontSize = 8.sp, letterSpacing = 1.sp)
@@ -907,8 +908,8 @@ private fun SettingsSection(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val isDayMode     = LocalDayMode.current
-    val sectionColor  = if (isDayMode) Color(0xFF888888) else Color(0xFF3A3A3A)
-    val dividerColor  = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF1E1E1E)
+    val sectionColor  = LauncherTheme.colors.label
+    val dividerColor  = LauncherTheme.colors.border
     Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
         Text(
             text          = title.uppercase(),
@@ -931,8 +932,8 @@ private fun SettingsRow(
     content: @Composable RowScope.() -> Unit
 ) {
     val isDayMode   = LocalDayMode.current
-    val labelColor  = if (isDayMode) Color(0xFF111111) else Color(0xFFDDDDDD)
-    val subColor    = if (isDayMode) Color(0xFF888888) else Color(0xFF444444)
+    val labelColor  = LauncherTheme.colors.content
+    val subColor    = LauncherTheme.colors.label
     val iconTint    = if (isDayMode) Color(0xFF777777) else MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
     Row(
         modifier = Modifier
@@ -960,8 +961,8 @@ private fun ColumnScope.SettingsButton(
     onClick: () -> Unit
 ) {
     val isDayMode  = LocalDayMode.current
-    val labelColor = if (isDayMode) Color(0xFF111111) else Color(0xFFDDDDDD)
-    val subColor   = if (isDayMode) Color(0xFF888888) else Color(0xFF444444)
+    val labelColor = LauncherTheme.colors.content
+    val subColor   = LauncherTheme.colors.label
     val chevronC   = if (isDayMode) Color(0xFFBBBBBB) else Color(0xFF2A2A2A)
     val iconTint   = if (isDayMode) Color(0xFF777777) else MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
     Row(
@@ -985,14 +986,14 @@ private fun ColumnScope.SettingsButton(
 @Composable
 private fun ColumnScope.SettingsDivider() {
     val isDayMode = LocalDayMode.current
-    HorizontalDivider(color = if (isDayMode) Color(0xFFDDDDDD) else Color(0xFF141414))
+    HorizontalDivider(color = LauncherTheme.colors.divider)
 }
 
 @Composable
 private fun outlinedFieldColors(accent: Color): androidx.compose.material3.TextFieldColors {
     val isDayMode = LocalDayMode.current
-    val textColor = if (isDayMode) Color(0xFF111111) else Color.White
-    val borderU   = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF2A2A2A)
+    val textColor = LauncherTheme.colors.content
+    val borderU   = LauncherTheme.colors.border
     return OutlinedTextFieldDefaults.colors(
         focusedBorderColor   = accent,
         unfocusedBorderColor = borderU,
@@ -1011,7 +1012,7 @@ private fun switchColors(accent: Color): androidx.compose.material3.SwitchColors
         checkedThumbColor    = if (isDayMode) Color.White else Color.Black,
         checkedTrackColor    = accent,
         uncheckedThumbColor  = if (isDayMode) Color(0xFFBBBBBB) else Color(0xFF888888),
-        uncheckedTrackColor  = if (isDayMode) Color(0xFFDDDDDD) else Color(0xFF1E1E1E),
+        uncheckedTrackColor  = LauncherTheme.colors.divider,
         uncheckedBorderColor = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF3A3A3A)
     )
 }
@@ -1022,7 +1023,7 @@ private fun sliderColors(accent: Color): androidx.compose.material3.SliderColors
     return SliderDefaults.colors(
         thumbColor         = accent,
         activeTrackColor   = accent,
-        inactiveTrackColor = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF2A2A2A)
+        inactiveTrackColor = LauncherTheme.colors.border
     )
 }
 

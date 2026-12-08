@@ -1,5 +1,6 @@
 package com.openlauncher.app.ui.screen
 
+import com.openlauncher.app.ui.theme.LauncherTheme
 import android.content.res.Configuration
 import androidx.compose.animation.*
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -185,7 +186,7 @@ fun HomeScreen(
             }
         }
 
-        HorizontalDivider(color = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF141414))
+        HorizontalDivider(color = LauncherTheme.colors.divider)
 
         // ── Widget Grid ─────────────────────────────────────────────────────
         BoxWithConstraints(
@@ -532,8 +533,8 @@ private fun WidgetContextMenu(
     onSetSpeedometerDigitalOnly: (Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val menuBg    = if (isDayMode) Color(0xFFFFFFFF) else Color(0xFF111111)
-    val menuBorder = if (isDayMode) Color(0xFFDDE1E5) else Color(0xFF1E1E1E)
+    val menuBg    = LauncherTheme.colors.surface
+    val menuBorder = LauncherTheme.colors.border
     val menuDivider = if (isDayMode) Color(0xFFF1F3F5) else Color(0xFF1A1A1A)
     Dialog(onDismissRequest = onDismiss) {
         Column(
@@ -667,8 +668,8 @@ private fun WidgetResizeDialog(
     val maxSpanY = gridSize.rows - config.gridY
 
     val dialogBg     = if (isDayMode) Color(0xFFFFFFFF) else MaterialTheme.colorScheme.background
-    val dialogText   = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
-    val cancelColor  = if (isDayMode) Color(0xFF6C757D) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+    val dialogText   = LauncherTheme.colors.content
+    val cancelColor  = LauncherTheme.colors.contentSecondary
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -711,9 +712,9 @@ private fun SpanRow(
     isDayMode: Boolean,
     onChange: (Int) -> Unit
 ) {
-    val textColor   = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
+    val textColor   = LauncherTheme.colors.content
     val dimColor    = if (isDayMode) Color(0xFF495057) else Color(0xFF666666)
-    val disabledC   = if (isDayMode) Color(0xFFCED4DA) else Color(0xFF333333)
+    val disabledC   = LauncherTheme.colors.disabled
     val inactiveBg  = if (isDayMode) Color(0xFFE9ECEF) else Color(0xFF2A2A2A)
     Row(
         verticalAlignment     = Alignment.CenterVertically,
@@ -781,7 +782,7 @@ private fun WidgetLibraryDialog(
     onDismiss: () -> Unit
 ) {
     val dialogBg    = if (isDayMode) Color(0xFFEEEEEE) else Color(0xFF0C0C0C)
-    val dialogBorder = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF1E1E1E)
+    val dialogBorder = LauncherTheme.colors.border
     val titleColor  = if (isDayMode) Color(0xFF495057) else Color(0xFF555555)
     val closeColor  = if (isDayMode) Color(0xFF495057) else Color(0xFF444444)
 
@@ -857,8 +858,8 @@ private fun WidgetLibraryCard(
     onToggle: () -> Unit
 ) {
     val enabled    = isActive || canAdd
-    val cardBorder = if (isActive) accent else if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF1A1A1A)
-    val cardBg     = if (isActive) accent.copy(alpha = 0.15f) else if (isDayMode) Color(0xFFFFFFFF) else Color(0xFF0E0E0E)
+    val cardBorder = if (isActive) accent else LauncherTheme.colors.divider
+    val cardBg     = if (isActive) accent.copy(alpha = 0.15f) else LauncherTheme.colors.surface
     val iconTint   = if (isActive) accent else if (isDayMode) Color(0xFF495057) else Color(0xFF333333)
     val labelColor = if (isActive) accent else if (isDayMode) Color(0xFF212529) else Color(0xFF3A3A3A)
 

@@ -1,5 +1,6 @@
 package com.openlauncher.app
 
+import com.openlauncher.app.ui.theme.LauncherTheme
 import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -142,7 +143,7 @@ class MainActivity : ComponentActivity() {
                         }
 
                         val isBottomBar    = settings.sidebarPosition == SidebarPosition.BOTTOM
-                        val layoutDivColor = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF1A1A1A)
+                        val layoutDivColor = LauncherTheme.colors.divider
 
                         val sidebarContent: @Composable () -> Unit = {
                             val sidebarDensity = Density(

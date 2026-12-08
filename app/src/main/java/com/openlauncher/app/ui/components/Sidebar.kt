@@ -1,5 +1,6 @@
 package com.openlauncher.app.ui.components
 
+import com.openlauncher.app.ui.theme.LauncherTheme
 import android.graphics.drawable.Drawable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -62,8 +63,8 @@ fun Sidebar(
     val isDayMode    = LocalDayMode.current
     val accent       = Color(settings.accentColor)
     val sidebarBg    = if (isDayMode) Color(0xFFE0E0E0) else Color.Black.copy(alpha = 0.4f)
-    val iconInactive = if (isDayMode) Color(0xFF777777) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f)
-    val dividerColor = if (isDayMode) Color(0xFFCCCCCC) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)
+    val iconInactive = LauncherTheme.colors.label
+    val dividerColor = LauncherTheme.colors.divider
     val density      = LocalDensity.current
     val slotSizePx   = with(density) { SLOT_SIZE.toPx() }
 
@@ -498,7 +499,7 @@ private fun NavButton(
     onClick: () -> Unit
 ) {
     val isDayMode = LocalDayMode.current
-    val activeIconColor = if (isDayMode) Color(0xFF111111) else Color.White
+    val activeIconColor = LauncherTheme.colors.content
     val activeBg = if (isDayMode) Color(0xFF000000).copy(alpha = 0.08f) else Color.White.copy(alpha = 0.06f)
     Box(
         contentAlignment = Alignment.Center,
