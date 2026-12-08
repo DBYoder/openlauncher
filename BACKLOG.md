@@ -11,7 +11,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
 | 1 | Fixed signing key for sideloaded CI builds | High: updates install over each other, settings and trips survive | XS | Install twice | [x] |
 | 2 | Unit tests for the widget grid (move, resize, add, shrink-to-fit) | Medium: guards the logic v0.0.5 had to fix, and the refactor in #3 | S | No | [x] |
 | 3 | One widget registry (`WidgetType`) instead of IDs repeated in ~8 places and 9 `showX` flags | High: adding or changing a widget touches one place | M | Add / remove / move widgets | [x] |
-| 4 | Null-safe loading of saved JSON settings (Gson skips Kotlin defaults) | Medium: removes a crash class when fields are added later | S | No | [ ] |
+| 4 | Null-safe loading of saved JSON settings (Gson skips Kotlin defaults) | Medium: removes a crash class when fields are added later | S | No | [x] |
 | 5 | Cache the last weather forecast and show its age when offline | Medium: matches the offline-first goal | S | Airplane mode | [ ] |
 | 6 | Trip widget: ask for the notification permission on Android 13+ when a trip starts | Medium: the "recording" notification is otherwise hidden | S | Yes | [ ] |
 | 7 | Update the Compose BOM (2024.09) and related libraries | Low-medium: fixes and performance | S | Smoke test | [ ] |
@@ -37,6 +37,10 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
   `Set<WidgetType>` in `AppSettings`, still saved under the old `show_*` keys, so no migration is needed and settings
   carry over in both directions. Adding a widget: a `WidgetType` entry, then the compiler asks for its library icon
   and its composable in `HomeScreen.kt`.
+- **#4 settings JSON:** `data/SettingsJson.kt` gives Gson objects that already hold the Kotlin defaults, then cleans
+  explicit nulls and unknown enum names (a null shortcut icon crashed the sidebar; a null sound-pad URI crashed the
+  soundboard). Widget entries are clamped to the grid, and `WidgetGrid.repair` moves apart widgets that an older
+  version saved on top of each other.
 - **Dropped: RDS weather.** Android has no public API for RDS data; vendor radio apps expose at most the station name
   and radio text; TMC is essentially gone in North America and paid or encrypted elsewhere; RDS does not carry weather
   forecasts. #5 (cached forecast) is the realistic offline improvement.

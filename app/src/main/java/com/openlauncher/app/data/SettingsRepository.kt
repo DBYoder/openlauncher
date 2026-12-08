@@ -4,8 +4,6 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -14,8 +12,6 @@ import java.io.IOException
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "launcher_settings")
 
 class SettingsRepository(private val context: Context) {
-
-    private val gson = Gson()
 
     private object Keys {
         val VEHICLE_NAME       = stringPreferencesKey("vehicle_name")
@@ -58,27 +54,15 @@ class SettingsRepository(private val context: Context) {
 
     private fun readSettings(prefs: Preferences): AppSettings {
             val defaults = AppSettings()
-            val shortcutsJson = prefs[Keys.SHORTCUTS_JSON]
-            val shortcuts = if (shortcutsJson != null) {
-                runCatching {
-                    gson.fromJson<List<ShortcutConfig>>(
-                        shortcutsJson,
-                        object : TypeToken<List<ShortcutConfig>>() {}.type
-                    )
-                }.getOrNull() ?: defaults.shortcuts
-            } else defaults.shortcuts
+            val shortcuts = prefs[Keys.SHORTCUTS_JSON]?.let { SettingsJson.shortcuts(it) } ?: defaults.shortcuts
 
-            val widgetJson = prefs[Keys.WIDGET_LAYOUT_JSON]
-            val widgets = if (widgetJson != null) {
-                val loaded = runCatching {
-                    gson.fromJson<List<WidgetConfig>>(
-                        widgetJson,
-                        object : TypeToken<List<WidgetConfig>>() {}.type
-                    )
-                }.getOrNull() ?: defaults.widgetLayout
-                // Migrate: old 2×2 layout has no widget with gridX≥2 — replace with new 3×2 default
-                if (loaded.none { it.gridX >= 2 }) defaults.widgetLayout else loaded
-            } else defaults.widgetLayout
+            val visibleWidgets = WidgetType.entries.filterTo(mutableSetOf()) { t ->
+                prefs[booleanPreferencesKey(t.storageKey)] ?: t.defaultVisible
+            }
+            val loadedLayout = prefs[Keys.WIDGET_LAYOUT_JSON]?.let { SettingsJson.widgetLayout(it) }
+            // Migrate: old 2×2 layout has no widget with gridX≥2 — replace with new 3×2 default
+            val widgets = if (loadedLayout == null || loadedLayout.none { it.gridX >= 2 }) defaults.widgetLayout
+                          else WidgetGrid.repair(loadedLayout, visibleWidgets.mapTo(mutableSetOf()) { it.id })
 
             return AppSettings(
                 vehicleName    = prefs[Keys.VEHICLE_NAME]     ?: defaults.vehicleName,
@@ -92,9 +76,7 @@ class SettingsRepository(private val context: Context) {
                 clockStyle     = prefs[Keys.CLOCK_STYLE]?.let { runCatching { ClockStyle.valueOf(it) }.getOrNull() } ?: defaults.clockStyle,
                 unitSystem     = prefs[Keys.UNIT_SYSTEM]?.let { runCatching { UnitSystem.valueOf(it) }.getOrNull() } ?: defaults.unitSystem,
                 appFont        = prefs[Keys.APP_FONT]?.let { runCatching { AppFont.valueOf(it) }.getOrNull() } ?: defaults.appFont,
-                visibleWidgets = WidgetType.entries.filterTo(mutableSetOf()) { t ->
-                    prefs[booleanPreferencesKey(t.storageKey)] ?: t.defaultVisible
-                },
+                visibleWidgets = visibleWidgets,
                 shortcuts      = shortcuts,
                 widgetLayout   = widgets,
                 carPlayPackage      = prefs[Keys.CAR_PLAY_PACKAGE]      ?: defaults.carPlayPackage,
@@ -111,11 +93,7 @@ class SettingsRepository(private val context: Context) {
                 radioPackage     = prefs[Keys.RADIO_PACKAGE]    ?: defaults.radioPackage,
                 onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: defaults.onboardingCompleted,
                 compassOffset    = prefs[Keys.COMPASS_OFFSET]    ?: defaults.compassOffset,
-                soundboardPads   = prefs[Keys.SOUNDBOARD_PADS_JSON]?.let {
-                    runCatching {
-                        gson.fromJson<List<SoundPadConfig>>(it, object : com.google.gson.reflect.TypeToken<List<SoundPadConfig>>() {}.type)
-                    }.getOrNull()
-                } ?: defaults.soundboardPads,
+                soundboardPads   = prefs[Keys.SOUNDBOARD_PADS_JSON]?.let { SettingsJson.soundPads(it) } ?: defaults.soundboardPads,
                 vitalsAsBars     = prefs[Keys.VITALS_AS_BARS] ?: defaults.vitalsAsBars,
                 speedometerDigitalOnly = prefs[Keys.SPEEDOMETER_DIGITAL_ONLY] ?: defaults.speedometerDigitalOnly,
                 gradientDirection = prefs[Keys.GRADIENT_DIRECTION]?.let { runCatching { GradientDirection.valueOf(it) }.getOrNull() } ?: defaults.gradientDirection,
@@ -148,8 +126,8 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.UNIT_SYSTEM]        = s.unitSystem.name
             prefs[Keys.APP_FONT]           = s.appFont.name
             WidgetType.entries.forEach { t -> prefs[booleanPreferencesKey(t.storageKey)] = t in s.visibleWidgets }
-            prefs[Keys.SHORTCUTS_JSON]     = gson.toJson(s.shortcuts)
-            prefs[Keys.WIDGET_LAYOUT_JSON] = gson.toJson(s.widgetLayout)
+            prefs[Keys.SHORTCUTS_JSON]     = SettingsJson.toJson(s.shortcuts)
+            prefs[Keys.WIDGET_LAYOUT_JSON] = SettingsJson.toJson(s.widgetLayout)
             prefs[Keys.CAR_PLAY_PACKAGE]      = s.carPlayPackage
             prefs[Keys.ANDROID_AUTO_PACKAGE]  = s.androidAutoPackage
             prefs[Keys.USE_GRADIENT]       = s.useGradient
@@ -163,7 +141,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.RADIO_PACKAGE]      = s.radioPackage
             prefs[Keys.ONBOARDING_COMPLETED] = s.onboardingCompleted
             prefs[Keys.COMPASS_OFFSET]     = s.compassOffset
-            prefs[Keys.SOUNDBOARD_PADS_JSON] = gson.toJson(s.soundboardPads)
+            prefs[Keys.SOUNDBOARD_PADS_JSON] = SettingsJson.toJson(s.soundboardPads)
             prefs[Keys.VITALS_AS_BARS]     = s.vitalsAsBars
             prefs[Keys.SPEEDOMETER_DIGITAL_ONLY] = s.speedometerDigitalOnly
             prefs[Keys.GRADIENT_DIRECTION] = s.gradientDirection.name

@@ -117,6 +117,29 @@ object WidgetGrid {
         return freeArea(layout, visibleIds, 1, 1) != null || active.any { it.spanX * it.spanY > 1 }
     }
 
+    /**
+     * Fixes overlaps in a saved layout (older versions could save them). Visible widgets that overlap an earlier one
+     * move to free space, keeping their size if it fits, else as one cell; if nothing is free they stay where they are.
+     */
+    fun repair(layout: List<WidgetConfig>, visibleIds: Set<String>): List<WidgetConfig> {
+        val occupied = mutableSetOf<Pair<Int, Int>>()
+        val conflicted = mutableSetOf<Int>()
+        layout.forEachIndexed { i, w ->
+            if (!w.enabled || w.id !in visibleIds) return@forEachIndexed
+            val cells = buildOccupied(listOf(w))
+            if (cells.any { it in occupied }) conflicted += i else occupied += cells
+        }
+        if (conflicted.isEmpty()) return layout
+        return layout.mapIndexed { i, w ->
+            if (i !in conflicted) return@mapIndexed w
+            val fixed = firstFreeGridPos(w.spanX, w.spanY, occupied)?.let { w.copy(gridX = it.first, gridY = it.second) }
+                ?: firstFreeGridPos(1, 1, occupied)?.let { w.copy(gridX = it.first, gridY = it.second, spanX = 1, spanY = 1) }
+                ?: w
+            occupied += buildOccupied(listOf(fixed))
+            fixed
+        }
+    }
+
     /** Top-left cell of the first free [spanX] x [spanY] area, scanning row by row; null if none. */
     fun freeArea(layout: List<WidgetConfig>, visibleIds: Set<String>, spanX: Int, spanY: Int): Pair<Int, Int>? =
         firstFreeGridPos(spanX, spanY, buildOccupied(visible(layout, visibleIds)))
