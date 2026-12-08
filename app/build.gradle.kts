@@ -43,11 +43,16 @@ android {
             // Default signing config for normal device testing (restores app visibility)
         }
         release {
-            isMinifyEnabled = false
+            // R8 + resource shrinking: Compose runs noticeably faster in an optimised, non-debuggable build, which
+            // matters on a head unit's processor. Signed with the same key as the debug build (the sideload key in
+            // CI), so either APK installs over the other.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
