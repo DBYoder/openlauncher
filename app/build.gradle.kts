@@ -79,4 +79,7 @@ dependencies {
     implementation("com.google.code.gson:gson:2.13.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
+
+    // Unit tests (trip tracker)
+    testImplementation("junit:junit:4.13.2")
 }
