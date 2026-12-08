@@ -21,7 +21,7 @@ import com.openlauncher.app.data.ShortcutConfig
 import com.openlauncher.app.data.SoundPadConfig
 import com.openlauncher.app.data.WeatherApi
 import com.openlauncher.app.data.activeWidgetIds
-import com.openlauncher.app.data.WidgetGrid
+import com.openlauncher.app.data.grid
 import com.openlauncher.app.data.WidgetType
 import com.openlauncher.app.data.withWidgetVisible
 import com.openlauncher.app.data.defaultShortcuts
@@ -159,17 +159,17 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun clearRadioApp()        { updateSettings { copy(radioPackage = "") } }
 
     fun updateWidgetConfig(id: String, spanX: Int, spanY: Int) {
-        updateSettings { copy(widgetLayout = WidgetGrid.resize(widgetLayout, activeWidgetIds(), id, spanX, spanY)) }
+        updateSettings { copy(widgetLayout = grid.resize(widgetLayout, activeWidgetIds(), id, spanX, spanY)) }
     }
 
     fun moveWidgetConfig(id: String, gridX: Int, gridY: Int) {
-        updateSettings { copy(widgetLayout = WidgetGrid.move(widgetLayout, activeWidgetIds(), id, gridX, gridY)) }
+        updateSettings { copy(widgetLayout = grid.move(widgetLayout, activeWidgetIds(), id, gridX, gridY)) }
     }
 
     fun addWidget(id: String) {
         val type = WidgetType.fromId(id) ?: return
         updateSettings {
-            val layout = WidgetGrid.add(widgetLayout, activeWidgetIds(), id) ?: return@updateSettings this
+            val layout = grid.add(widgetLayout, activeWidgetIds(), id) ?: return@updateSettings this
             withWidgetVisible(type, true).copy(widgetLayout = layout)
         }
     }

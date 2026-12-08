@@ -64,6 +64,7 @@ data class AppSettings(
     val appFont: AppFont = AppFont.JETBRAINS_MONO,
     // Which widgets are switched on (each still saved under its old show_* key; see WidgetType.storageKey)
     val visibleWidgets: Set<WidgetType> = WidgetType.defaultVisibleSet,
+    val gridSize: GridSize = GridSize.DEFAULT,
     val shortcuts: List<ShortcutConfig> = defaultShortcuts(),
     val widgetLayout: List<WidgetConfig> = defaultWidgetLayout(),
     val carPlayPackage: String = "",
@@ -98,3 +99,19 @@ fun AppSettings.activeWidgetIds(): Set<String> = visibleWidgets.mapTo(mutableSet
 
 fun AppSettings.withWidgetVisible(type: WidgetType, visible: Boolean): AppSettings =
     copy(visibleWidgets = if (visible) visibleWidgets + type else visibleWidgets - type)
+
+/** The rules for this settings' grid. */
+val AppSettings.grid: WidgetGrid get() = WidgetGrid(gridSize)
+
+/**
+ * Changes the grid size and fits the layout to it. Widgets that no longer have room are switched off (their saved
+ * position stays, so they come back from the widget library if the grid grows again).
+ */
+fun AppSettings.withGridSize(size: GridSize): AppSettings {
+    val fit = WidgetGrid(size).fit(widgetLayout, activeWidgetIds())
+    return copy(
+        gridSize = size,
+        widgetLayout = fit.layout,
+        visibleWidgets = visibleWidgets.filterTo(mutableSetOf()) { it.id !in fit.overflow },
+    )
+}

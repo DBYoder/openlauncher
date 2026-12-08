@@ -45,9 +45,9 @@ class SettingsJsonTest {
         assertEquals(listOf(WidgetConfig("CLOCK", 2, 0)), layout)
     }
 
-    @Test fun widgetPositionsAndSizesAreClampedToTheGrid() {
+    @Test fun negativePositionsAndEmptySizesAreFixed() {
         val w = SettingsJson.widgetLayout("""[{"id":"CLOCK","gridX":9,"gridY":-3,"spanX":5,"spanY":0}]""")!!.single()
-        assertEquals(WidgetConfig("CLOCK", GRID_COLS - 1, 0, spanX = 1, spanY = 1), w)
+        assertEquals(WidgetConfig("CLOCK", 9, 0, spanX = 5, spanY = 1), w) // the grid itself clamps later (fit)
     }
 
     @Test fun nullEntriesInTheListAreSkipped() {
@@ -59,7 +59,7 @@ class SettingsJsonTest {
         assertNull(SettingsJson.widgetLayout("""{"id":"CLOCK"}""")) // an object, not a list
     }
 
-    @Test fun repairMovesOverlappingWidgetsToFreeSpace() {
+    @Test fun fitMovesOverlappingWidgetsToFreeSpace() {
         // As an older version could save it: NOW_PLAYING drawn on top of CLOCK
         val broken = listOf(
             WidgetConfig("CLOCK", 0, 1),
@@ -68,7 +68,7 @@ class SettingsJsonTest {
             WidgetConfig("NOW_PLAYING", 0, 1, spanX = 2),
         )
         val ids = broken.map { it.id }.toSet()
-        val fixed = WidgetGrid.repair(broken, ids)
+        val fixed = WidgetGrid(GridSize.DEFAULT).fit(broken, ids).layout
         val cells = WidgetGrid.visible(fixed, ids).flatMap { w ->
             (0 until w.spanX).flatMap { dx -> (0 until w.spanY).map { dy -> w.gridX + dx to w.gridY + dy } }
         }
@@ -76,9 +76,21 @@ class SettingsJsonTest {
         assertEquals(broken.take(3), fixed.take(3)) // widgets that did not overlap stay put
     }
 
-    @Test fun repairLeavesAValidLayoutAlone() {
+    @Test fun changingGridSizeSwitchesOffWidgetsWithNoRoom() {
+        val full = AppSettings().let { s -> // default 3x2 layout, full
+            s.withGridSize(GridSize(2, 1))
+        }
+        assertEquals(GridSize(2, 1), full.gridSize)
+        assertTrue(full.visibleWidgets.size <= 2)
+        val shown = WidgetGrid.visible(full.widgetLayout, full.activeWidgetIds())
+        assertTrue(shown.all { it.gridX + it.spanX <= 2 && it.gridY + it.spanY <= 1 })
+        // Growing back does not bring them back on its own: they return from the widget library
+        assertEquals(full.visibleWidgets, full.withGridSize(GridSize.DEFAULT).visibleWidgets)
+    }
+
+    @Test fun fitLeavesAValidLayoutAlone() {
         val layout = defaultWidgetLayout()
         val ids = layout.map { it.id }.toSet()
-        assertTrue(WidgetGrid.repair(layout, ids) === layout)
+        assertTrue(WidgetGrid(GridSize.DEFAULT).fit(layout, ids).layout === layout)
     }
 }

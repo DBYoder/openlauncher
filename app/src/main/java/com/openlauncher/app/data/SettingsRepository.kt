@@ -27,6 +27,8 @@ class SettingsRepository(private val context: Context) {
         val APP_FONT           = stringPreferencesKey("app_font")
         val SHORTCUTS_JSON     = stringPreferencesKey("shortcuts_json")
         val WIDGET_LAYOUT_JSON = stringPreferencesKey("widget_layout_json")
+        val GRID_COLS          = intPreferencesKey("grid_cols")
+        val GRID_ROWS          = intPreferencesKey("grid_rows")
         val CAR_PLAY_PACKAGE      = stringPreferencesKey("car_play_package")
         val ANDROID_AUTO_PACKAGE  = stringPreferencesKey("android_auto_package")
         val USE_GRADIENT          = booleanPreferencesKey("use_gradient")
@@ -56,13 +58,22 @@ class SettingsRepository(private val context: Context) {
             val defaults = AppSettings()
             val shortcuts = prefs[Keys.SHORTCUTS_JSON]?.let { SettingsJson.shortcuts(it) } ?: defaults.shortcuts
 
-            val visibleWidgets = WidgetType.entries.filterTo(mutableSetOf()) { t ->
+            val savedVisible = WidgetType.entries.filterTo(mutableSetOf()) { t ->
                 prefs[booleanPreferencesKey(t.storageKey)] ?: t.defaultVisible
             }
+            val savedCols = prefs[Keys.GRID_COLS]
+            val gridSize = GridSize.clamped(savedCols ?: GridSize.DEFAULT.cols, prefs[Keys.GRID_ROWS] ?: GridSize.DEFAULT.rows)
             val loadedLayout = prefs[Keys.WIDGET_LAYOUT_JSON]?.let { SettingsJson.widgetLayout(it) }
-            // Migrate: old 2×2 layout has no widget with gridX≥2 — replace with new 3×2 default
-            val widgets = if (loadedLayout == null || loadedLayout.none { it.gridX >= 2 }) defaults.widgetLayout
-                          else WidgetGrid.repair(loadedLayout, visibleWidgets.mapTo(mutableSetOf()) { it.id })
+            // Migrate: the very old 2×2 layout has no widget with gridX≥2 — replace with the 3×2 default. Only for
+            // settings saved before the grid size existed: on a chosen 2-column grid that layout is normal.
+            val legacy2x2 = savedCols == null && loadedLayout != null && loadedLayout.none { it.gridX >= 2 }
+            // Fit to the grid: repairs overlaps older versions could save; widgets with no room are switched off
+            val fit = WidgetGrid(gridSize).fit(
+                if (loadedLayout == null || legacy2x2) defaults.widgetLayout else loadedLayout,
+                savedVisible.mapTo(mutableSetOf()) { it.id }
+            )
+            val widgets = fit.layout
+            val visibleWidgets = savedVisible.filterTo(mutableSetOf()) { it.id !in fit.overflow }
 
             return AppSettings(
                 vehicleName    = prefs[Keys.VEHICLE_NAME]     ?: defaults.vehicleName,
@@ -77,6 +88,7 @@ class SettingsRepository(private val context: Context) {
                 unitSystem     = prefs[Keys.UNIT_SYSTEM]?.let { runCatching { UnitSystem.valueOf(it) }.getOrNull() } ?: defaults.unitSystem,
                 appFont        = prefs[Keys.APP_FONT]?.let { runCatching { AppFont.valueOf(it) }.getOrNull() } ?: defaults.appFont,
                 visibleWidgets = visibleWidgets,
+                gridSize       = gridSize,
                 shortcuts      = shortcuts,
                 widgetLayout   = widgets,
                 carPlayPackage      = prefs[Keys.CAR_PLAY_PACKAGE]      ?: defaults.carPlayPackage,
@@ -128,6 +140,8 @@ class SettingsRepository(private val context: Context) {
             WidgetType.entries.forEach { t -> prefs[booleanPreferencesKey(t.storageKey)] = t in s.visibleWidgets }
             prefs[Keys.SHORTCUTS_JSON]     = SettingsJson.toJson(s.shortcuts)
             prefs[Keys.WIDGET_LAYOUT_JSON] = SettingsJson.toJson(s.widgetLayout)
+            prefs[Keys.GRID_COLS]          = s.gridSize.cols
+            prefs[Keys.GRID_ROWS]          = s.gridSize.rows
             prefs[Keys.CAR_PLAY_PACKAGE]      = s.carPlayPackage
             prefs[Keys.ANDROID_AUTO_PACKAGE]  = s.androidAutoPackage
             prefs[Keys.USE_GRADIENT]       = s.useGradient

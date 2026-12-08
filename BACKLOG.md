@@ -19,7 +19,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
 | 9 | Semantic colour roles (replace ~250 hard-coded colours, 123 day/night pairs) | High: prerequisite for #10 and #11 | L | Visual check, day and night | [ ] |
 | 10 | Advanced Color Engine: per-role colour overrides in Settings (upstream roadmap) | Medium | M (after #9) | Visual | [ ] |
 | 11 | Theming Engine: export / import themes as JSON (upstream roadmap) | Medium | M (after #9, #10) | Visual | [ ] |
-| 12 | Configurable grid size (3x2 fixed today) for wide head units | Medium-high on 1920x720 screens | M | Several resolutions | [ ] |
+| 12 | Configurable grid size (3x2 fixed today) for wide head units | Medium-high on 1920x720 screens | M | Several resolutions | [x] |
 | 13 | Split `LauncherViewModel` (radio, weather, apps) into repositories, incrementally | Low now, pays off over time | L | Smoke test | [ ] |
 | - | Offline weather via FM RDS/TMC (upstream roadmap) | - | - | - | [-] |
 
@@ -40,7 +40,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
 - **#4 settings JSON:** `data/SettingsJson.kt` gives Gson objects that already hold the Kotlin defaults, then cleans
   explicit nulls and unknown enum names (a null shortcut icon crashed the sidebar; a null sound-pad URI crashed the
   soundboard). Widget entries are clamped to the grid, and `WidgetGrid.repair` moves apart widgets that an older
-  version saved on top of each other.
+  version saved on top of each other (now `WidgetGrid.fit`, see #12).
 - **#5 weather cache:** the last reading is saved (`data/WeatherCache.kt`) and shown after a reboot without a
   connection, with "50 MIN AGO" / "3 H AGO" once it is 45 minutes old. It is dropped after 6 hours or 100 km. A failed
   fetch now retries after 2 minutes instead of waiting the full 30, so a short hotspot session is enough.
@@ -55,6 +55,12 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
   the last moving values; and network (cell / Wi-Fi) fixes, which have no speed or altitude, went into the same
   stream, so the speedometer dropped to 0 and the altimeter to 0 m whenever one arrived. GPS is now requested every
   second with no distance filter, and network fixes are used only after 10 s without GPS (`util/FixSelection.kt`).
+- **#12 grid size:** Settings → Appearance → Home Grid sets columns (2–6) and rows (1–3); saved as `grid_cols` /
+  `grid_rows`. `WidgetGrid` is now a class built for a `GridSize`. Changing the size runs `fit`: every widget is
+  clamped to the new grid, overlaps are moved into free space, and widgets left with no room are switched off (their
+  position is kept; they come back from the widget library). The old "2×2 layout" migration now only applies to
+  settings saved before the grid size existed, since a 2-column layout is normal now. A random test runs add / hide /
+  move / resize / resize-the-grid sequences on all 15 grid sizes.
 - **Dropped: RDS weather.** Android has no public API for RDS data; vendor radio apps expose at most the station name
   and radio text; TMC is essentially gone in North America and paid or encrypted elsewhere; RDS does not carry weather
   forecasts. #5 (cached forecast) is the realistic offline improvement.

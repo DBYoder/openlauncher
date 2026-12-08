@@ -32,6 +32,8 @@ import com.openlauncher.app.data.SidebarPosition
 import com.openlauncher.app.data.ShortcutConfig
 import com.openlauncher.app.data.GradientDirection
 import com.openlauncher.app.data.UnitSystem
+import com.openlauncher.app.data.GridSize
+import com.openlauncher.app.data.withGridSize
 import com.openlauncher.app.ui.theme.LocalDayMode
 import com.openlauncher.app.util.SunriseSunset
 import kotlinx.coroutines.launch
@@ -657,6 +659,33 @@ fun SettingsScreen(
                     modifier      = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                 )
             }
+
+            SettingsDivider()
+
+            // Wide head units (e.g. 1920×720) have room for more columns than the 3×2 default.
+            // Shrinking the grid moves widgets into the space left; those with no room are switched off.
+            val grid = settings.gridSize
+            SettingsRow(
+                label    = "Home Grid",
+                sublabel = "${grid.cols} × ${grid.rows}  — columns × rows",
+                icon     = Icons.Default.GridView
+            ) {
+                GridStepper(
+                    label   = "COLS",
+                    value   = grid.cols,
+                    range   = GridSize.COLS,
+                    accent  = accent,
+                    onValue = { c -> onUpdate { withGridSize(GridSize.clamped(c, gridSize.rows)) } }
+                )
+                Spacer(Modifier.width(12.dp))
+                GridStepper(
+                    label   = "ROWS",
+                    value   = grid.rows,
+                    range   = GridSize.ROWS,
+                    accent  = accent,
+                    onValue = { r -> onUpdate { withGridSize(GridSize.clamped(gridSize.cols, r)) } }
+                )
+            }
         }
 
         // ── GPS & Calibration ───────────────────────────────────────────────
@@ -852,6 +881,25 @@ fun SettingsScreen(
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
+
+@Composable
+private fun GridStepper(label: String, value: Int, range: IntRange, accent: Color, onValue: (Int) -> Unit) {
+    val isDayMode = LocalDayMode.current
+    val textColor = if (isDayMode) Color(0xFF111111) else Color(0xFFDDDDDD)
+    val dimColor  = if (isDayMode) Color(0xFFBBBBBB) else Color(0xFF333333)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, color = dimColor, fontSize = 8.sp, letterSpacing = 1.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { onValue(value - 1) }, enabled = value > range.first, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Default.Remove, "Fewer", tint = if (value > range.first) accent else dimColor, modifier = Modifier.size(16.dp))
+            }
+            Text("$value", color = textColor, fontSize = 14.sp, modifier = Modifier.widthIn(min = 16.dp))
+            IconButton(onClick = { onValue(value + 1) }, enabled = value < range.last, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Default.Add, "More", tint = if (value < range.last) accent else dimColor, modifier = Modifier.size(16.dp))
+            }
+        }
+    }
+}
 
 @Composable
 private fun SettingsSection(

@@ -32,7 +32,7 @@ object SettingsJson {
     fun soundPads(json: String): List<SoundPadConfig>? =
         parse<SoundPadConfig>(json, object : TypeToken<List<SoundPadConfig>>() {})?.map { it.sanitized() }
 
-    /** Entries with no id are dropped, duplicates keep the first, and positions and sizes are clamped to the grid. */
+    /** Entries with no id are dropped, duplicates keep the first, and negative positions or empty sizes are fixed. */
     fun widgetLayout(json: String): List<WidgetConfig>? =
         parse<WidgetConfig>(json, object : TypeToken<List<WidgetConfig>>() {})
             ?.mapNotNull { it.sanitized() }
@@ -59,17 +59,16 @@ object SettingsJson {
         synthType = (synthType as String?) ?: "",
     )
 
+    /** Clamping to the grid happens later (WidgetGrid.fit), once the grid size is known. */
     @Suppress("USELESS_CAST")
     private fun WidgetConfig.sanitized(): WidgetConfig? {
         val id = (id as String?)?.takeIf { it.isNotBlank() } ?: return null
-        val x = gridX.coerceIn(0, GRID_COLS - 1)
-        val y = gridY.coerceIn(0, GRID_ROWS - 1)
         return WidgetConfig(
             id = id,
-            gridX = x,
-            gridY = y,
-            spanX = spanX.coerceIn(1, GRID_COLS - x),
-            spanY = spanY.coerceIn(1, GRID_ROWS - y),
+            gridX = gridX.coerceAtLeast(0),
+            gridY = gridY.coerceAtLeast(0),
+            spanX = spanX.coerceAtLeast(1),
+            spanY = spanY.coerceAtLeast(1),
             enabled = enabled,
         )
     }

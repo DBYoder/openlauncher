@@ -35,9 +35,8 @@ import androidx.compose.ui.zIndex
 import kotlin.math.roundToInt
 import com.openlauncher.app.data.AppSettings
 import com.openlauncher.app.data.ClockStyle
-import com.openlauncher.app.data.computeWidgetMove
-import com.openlauncher.app.data.GRID_COLS
-import com.openlauncher.app.data.GRID_ROWS
+import com.openlauncher.app.data.GridSize
+import com.openlauncher.app.data.grid
 import com.openlauncher.app.data.WidgetConfig
 import com.openlauncher.app.data.WidgetGrid
 import com.openlauncher.app.data.WidgetType
@@ -194,8 +193,10 @@ fun HomeScreen(
                 .fillMaxSize()
                 .padding(gap)
         ) {
-            val cellW = (maxWidth  - gap * (GRID_COLS - 1)) / GRID_COLS
-            val cellH = (maxHeight - gap * (GRID_ROWS - 1)) / GRID_ROWS
+            val gridCols = settings.gridSize.cols
+            val gridRows = settings.gridSize.rows
+            val cellW = (maxWidth  - gap * (gridCols - 1)) / gridCols
+            val cellH = (maxHeight - gap * (gridRows - 1)) / gridRows
             val density = LocalDensity.current
             val cellStepXPx = with(density) { (cellW + gap).toPx() }
             val cellStepYPx = with(density) { (cellH + gap).toPx() }
@@ -217,15 +218,15 @@ fun HomeScreen(
             // Compute snap target for the widget being dragged (uses original spanX)
             val draggingOriginal = if (draggingId != null) visible.find { it.id == draggingId } else null
             val targetGridX = draggingOriginal?.let {
-                (it.gridX + (dragOffsetPx.x / cellStepXPx).roundToInt()).coerceIn(0, GRID_COLS - it.spanX)
+                (it.gridX + (dragOffsetPx.x / cellStepXPx).roundToInt()).coerceIn(0, gridCols - it.spanX)
             }
             val targetGridY = draggingOriginal?.let {
-                (it.gridY + (dragOffsetPx.y / cellStepYPx).roundToInt()).coerceIn(0, GRID_ROWS - it.spanY)
+                (it.gridY + (dragOffsetPx.y / cellStepYPx).roundToInt()).coerceIn(0, gridRows - it.spanY)
             }
 
             // Compute proposed layout (push preview) while dragging
             val proposedLayout = if (draggingOriginal != null && targetGridX != null && targetGridY != null)
-                computeWidgetMove(visible, draggingOriginal.id, targetGridX, targetGridY)
+                settings.grid.moveActive(visible, draggingOriginal.id, targetGridX, targetGridY)
             else null
 
             // Drop ghost — rendered before widgets so it appears beneath them
@@ -327,9 +328,9 @@ fun HomeScreen(
                                     onDragEnd = {
                                         if (hasSignificantDrag) {
                                             val newX = (w.gridX + (dragOffsetPx.x / cellStepXPx).roundToInt())
-                                                .coerceIn(0, GRID_COLS - origSpanX)
+                                                .coerceIn(0, gridCols - origSpanX)
                                             val newY = (w.gridY + (dragOffsetPx.y / cellStepYPx).roundToInt())
-                                                .coerceIn(0, GRID_ROWS - w.spanY)
+                                                .coerceIn(0, gridRows - w.spanY)
                                             onMoveWidget(w.id, newX, newY)
                                         } else {
                                             contextMenuId = w.id
@@ -483,6 +484,7 @@ fun HomeScreen(
         if (config != null) {
             WidgetResizeDialog(
                 config    = config,
+                gridSize  = settings.gridSize,
                 accent    = accent,
                 isDayMode = isDayMode,
                 onDismiss = { resizingId = null },
@@ -652,6 +654,7 @@ private fun ContextRow(
 @Composable
 private fun WidgetResizeDialog(
     config: WidgetConfig,
+    gridSize: GridSize,
     accent: Color,
     isDayMode: Boolean,
     onDismiss: () -> Unit,
@@ -660,8 +663,8 @@ private fun WidgetResizeDialog(
     var spanX by remember { mutableStateOf(config.spanX) }
     var spanY by remember { mutableStateOf(config.spanY) }
 
-    val maxSpanX = GRID_COLS - config.gridX
-    val maxSpanY = GRID_ROWS - config.gridY
+    val maxSpanX = gridSize.cols - config.gridX
+    val maxSpanY = gridSize.rows - config.gridY
 
     val dialogBg     = if (isDayMode) Color(0xFFFFFFFF) else MaterialTheme.colorScheme.background
     val dialogText   = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
@@ -783,7 +786,7 @@ private fun WidgetLibraryDialog(
     val closeColor  = if (isDayMode) Color(0xFF495057) else Color(0xFF444444)
 
     val activeIds = settings.activeWidgetIds()
-    val canAdd = WidgetGrid.canAdd(settings.widgetLayout, activeIds)
+    val canAdd = settings.grid.canAdd(settings.widgetLayout, activeIds)
 
     Dialog(onDismissRequest = onDismiss) {
         Column(
@@ -832,7 +835,7 @@ private fun WidgetLibraryDialog(
             if (!canAdd) {
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text          = "ALL ${GRID_COLS * GRID_ROWS} CELLS OCCUPIED — REMOVE A WIDGET TO ADD MORE",
+                    text          = "ALL ${settings.gridSize.cells} CELLS OCCUPIED — REMOVE A WIDGET TO ADD MORE",
                     color         = if (isDayMode) Color(0xFFE03131) else Color(0xFF3A3A3A),
                     fontSize      = 8.sp,
                     letterSpacing = 1.sp,

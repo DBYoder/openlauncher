@@ -2,13 +2,25 @@ package com.openlauncher.app.data
 
 // Pure Kotlin on purpose (no Android or Compose imports): the grid rules are unit-tested on the JVM.
 
-const val GRID_COLS = 3
-const val GRID_ROWS = 2
+/** Columns x rows of the home-screen grid. Wide head units (e.g. 1920x720) suit more columns than the 3x2 default. */
+data class GridSize(val cols: Int, val rows: Int) {
+    init { require(cols in COLS && rows in ROWS) { "grid ${cols}x$rows out of range" } }
+
+    val cells: Int get() = cols * rows
+
+    companion object {
+        val COLS = 2..6
+        val ROWS = 1..3
+        val DEFAULT = GridSize(3, 2)
+        /** For values read from storage: anything out of range is pulled into it. */
+        fun clamped(cols: Int, rows: Int) = GridSize(cols.coerceIn(COLS), rows.coerceIn(ROWS))
+    }
+}
 
 data class WidgetConfig(
     val id: String,          // a WidgetType.id; unknown ids (from another version) are kept but never shown
-    val gridX: Int,          // column 0..(GRID_COLS-1)
-    val gridY: Int,          // row    0..(GRID_ROWS-1)
+    val gridX: Int,          // column 0..(cols-1)
+    val gridY: Int,          // row    0..(rows-1)
     val spanX: Int = 1,
     val spanY: Int = 1,
     val enabled: Boolean = true
@@ -53,31 +65,46 @@ enum class WidgetType(
     }
 }
 
-/** Layout rules for the home-screen grid. Every function takes the ids that are switched on and returns a new layout. */
-object WidgetGrid {
+/** What [WidgetGrid.fit] made of a layout: the fitted layout, and the visible widgets there was no room for. */
+data class FitResult(val layout: List<WidgetConfig>, val overflow: Set<String>)
 
-    /** The widgets that are drawn: enabled in the layout and switched on. */
-    fun visible(layout: List<WidgetConfig>, visibleIds: Set<String>): List<WidgetConfig> =
-        layout.filter { it.enabled && it.id in visibleIds }
+/**
+ * Layout rules for a home-screen grid of [size]. Every function takes the ids that are switched on and returns a new
+ * layout; widgets that are hidden are carried along unchanged.
+ */
+class WidgetGrid(val size: GridSize) {
+
+    companion object {
+        /** The widgets that are drawn: enabled in the layout and switched on. */
+        fun visible(layout: List<WidgetConfig>, visibleIds: Set<String>): List<WidgetConfig> =
+            layout.filter { it.enabled && it.id in visibleIds }
+    }
 
     /** Moves [id] to ([x], [y]); widgets in the way are pushed to free cells. Hidden widgets are kept as they are. */
     fun move(layout: List<WidgetConfig>, visibleIds: Set<String>, id: String, x: Int, y: Int): List<WidgetConfig> {
         val (active, inactive) = layout.partition { it.enabled && it.id in visibleIds }
-        return computeWidgetMove(active, id, x, y) + inactive
+        return moveActive(active, id, x, y) + inactive
     }
+
+    /**
+     * Moves [movingId] to ([targetX], [targetY]) within [active] (visible widgets only) and pushes displaced widgets to
+     * the first free cells. If the pushed widgets cannot all fit, the move is refused and [active] is returned.
+     */
+    fun moveActive(active: List<WidgetConfig>, movingId: String, targetX: Int, targetY: Int): List<WidgetConfig> =
+        tryMove(active, movingId, targetX, targetY) ?: active
 
     /** Resizes [id] (clamped to the grid edge); enlarging pushes neighbours aside instead of overlapping them. */
     fun resize(layout: List<WidgetConfig>, visibleIds: Set<String>, id: String, spanX: Int, spanY: Int): List<WidgetConfig> {
         val resized = layout.map { w ->
             if (w.id == id) w.copy(
-                spanX = spanX.coerceIn(1, GRID_COLS - w.gridX),
-                spanY = spanY.coerceIn(1, GRID_ROWS - w.gridY)
+                spanX = spanX.coerceIn(1, maxOf(1, size.cols - w.gridX)),
+                spanY = spanY.coerceIn(1, maxOf(1, size.rows - w.gridY))
             ) else w
         }
         val (active, inactive) = resized.partition { it.enabled && it.id in visibleIds }
         val target = active.find { it.id == id } ?: return resized
         // No room for the neighbours it would push out: keep the old size rather than overlap
-        return tryWidgetMove(active, id, target.gridX, target.gridY)?.plus(inactive) ?: layout
+        return tryMove(active, id, target.gridX, target.gridY)?.plus(inactive) ?: layout
     }
 
     /**
@@ -104,7 +131,7 @@ object WidgetGrid {
 
         val idx = current.indexOfFirst { it.id == id }
         if (idx < 0) return current + WidgetConfig(id, free.first, free.second)
-        val w = current[idx]
+        val w = clampToGrid(current[idx])
         val area = if (w.spanX > 1 || w.spanY > 1) freeArea(current, visibleIds, w.spanX, w.spanY) else null
         val placed = if (area != null) w.copy(enabled = true, gridX = area.first, gridY = area.second)
                      else w.copy(enabled = true, gridX = free.first, gridY = free.second, spanX = 1, spanY = 1)
@@ -118,99 +145,89 @@ object WidgetGrid {
     }
 
     /**
-     * Fixes overlaps in a saved layout (older versions could save them). Visible widgets that overlap an earlier one
-     * move to free space, keeping their size if it fits, else as one cell; if nothing is free they stay where they are.
+     * Makes any layout valid for this grid: used when settings are loaded (older versions could save overlaps) and
+     * when the grid size changes. Every entry is clamped to the grid; visible widgets that overlap an earlier one move
+     * to free space, keeping their size if it fits, else as one cell. Visible widgets with no room at all are left as
+     * they are and listed in [FitResult.overflow], for the caller to switch off.
      */
-    fun repair(layout: List<WidgetConfig>, visibleIds: Set<String>): List<WidgetConfig> {
+    fun fit(layout: List<WidgetConfig>, visibleIds: Set<String>): FitResult {
+        val clamped = layout.map { clampToGrid(it) }
         val occupied = mutableSetOf<Pair<Int, Int>>()
         val conflicted = mutableSetOf<Int>()
-        layout.forEachIndexed { i, w ->
+        clamped.forEachIndexed { i, w ->
             if (!w.enabled || w.id !in visibleIds) return@forEachIndexed
-            val cells = buildOccupied(listOf(w))
+            val cells = cellsOf(w)
             if (cells.any { it in occupied }) conflicted += i else occupied += cells
         }
-        if (conflicted.isEmpty()) return layout
-        return layout.mapIndexed { i, w ->
+        if (conflicted.isEmpty()) return FitResult(if (clamped == layout) layout else clamped, emptySet())
+        val overflow = mutableSetOf<String>()
+        val fitted = clamped.mapIndexed { i, w ->
             if (i !in conflicted) return@mapIndexed w
-            val fixed = firstFreeGridPos(w.spanX, w.spanY, occupied)?.let { w.copy(gridX = it.first, gridY = it.second) }
-                ?: firstFreeGridPos(1, 1, occupied)?.let { w.copy(gridX = it.first, gridY = it.second, spanX = 1, spanY = 1) }
-                ?: w
-            occupied += buildOccupied(listOf(fixed))
+            val fixed = firstFree(w.spanX, w.spanY, occupied)?.let { w.copy(gridX = it.first, gridY = it.second) }
+                ?: firstFree(1, 1, occupied)?.let { w.copy(gridX = it.first, gridY = it.second, spanX = 1, spanY = 1) }
+            if (fixed == null) { overflow += w.id; return@mapIndexed w }
+            occupied += cellsOf(fixed)
             fixed
         }
+        return FitResult(fitted, overflow)
     }
 
     /** Top-left cell of the first free [spanX] x [spanY] area, scanning row by row; null if none. */
     fun freeArea(layout: List<WidgetConfig>, visibleIds: Set<String>, spanX: Int, spanY: Int): Pair<Int, Int>? =
-        firstFreeGridPos(spanX, spanY, buildOccupied(visible(layout, visibleIds)))
-}
+        firstFree(spanX, spanY, visible(layout, visibleIds).flatMapTo(mutableSetOf()) { cellsOf(it) })
 
-/**
- * Moves [movingId] to ([targetX], [targetY]) and pushes any displaced widgets to the
- * first available free cell, cascading until all conflicts are resolved.
- * Operates only on the supplied [layout] list — callers should pass only active/enabled widgets.
- * If the pushed widgets cannot all fit, the move is refused and [layout] is returned unchanged.
- */
-fun computeWidgetMove(
-    layout: List<WidgetConfig>,
-    movingId: String,
-    targetX: Int,
-    targetY: Int
-): List<WidgetConfig> = tryWidgetMove(layout, movingId, targetX, targetY) ?: layout
-
-/** [computeWidgetMove], returning null instead of the unchanged layout when the move is refused. */
-private fun tryWidgetMove(
-    layout: List<WidgetConfig>,
-    movingId: String,
-    targetX: Int,
-    targetY: Int
-): List<WidgetConfig>? {
-    val moving = layout.find { it.id == movingId } ?: return layout
-    val placed = moving.copy(
-        gridX = targetX.coerceIn(0, GRID_COLS - moving.spanX),
-        gridY = targetY.coerceIn(0, GRID_ROWS - moving.spanY)
-    )
-
-    val others  = layout.filter { it.id != movingId }
-    val result  = mutableListOf(placed)
-    val occupied = buildOccupied(result).toMutableSet()
-
-    // Stable widgets that don't conflict go first; displaced ones are pushed afterwards
-    val (stable, displaced) = others.partition { w -> result.none { widgetsOverlap(it, w) } }
-
-    for (w in stable) {
-        result.add(w)
-        for (dx in 0 until w.spanX) for (dy in 0 until w.spanY) occupied.add(w.gridX + dx to w.gridY + dy)
+    private fun clampToGrid(w: WidgetConfig): WidgetConfig {
+        val x = w.gridX.coerceIn(0, size.cols - 1)
+        val y = w.gridY.coerceIn(0, size.rows - 1)
+        val sx = w.spanX.coerceIn(1, size.cols - x)
+        val sy = w.spanY.coerceIn(1, size.rows - y)
+        return if (x == w.gridX && y == w.gridY && sx == w.spanX && sy == w.spanY) w
+               else w.copy(gridX = x, gridY = y, spanX = sx, spanY = sy)
     }
 
-    for (w in displaced) {
-        // A pushed widget that no longer fits at its size shrinks to one cell; if not even that is free, the move is
-        // refused. Leaving it in place, as before, drew two widgets on top of each other.
-        val pos = firstFreeGridPos(w.spanX, w.spanY, occupied)
-        val resolved = if (pos != null) w.copy(gridX = pos.first, gridY = pos.second)
-                       else firstFreeGridPos(1, 1, occupied)
-                           ?.let { w.copy(gridX = it.first, gridY = it.second, spanX = 1, spanY = 1) }
-                           ?: return null
-        result.add(resolved)
-        for (dx in 0 until resolved.spanX) for (dy in 0 until resolved.spanY) occupied.add(resolved.gridX + dx to resolved.gridY + dy)
+    /** [moveActive], returning null when the move is refused. */
+    private fun tryMove(layout: List<WidgetConfig>, movingId: String, targetX: Int, targetY: Int): List<WidgetConfig>? {
+        val moving = layout.find { it.id == movingId } ?: return layout
+        val placed = moving.copy(
+            gridX = targetX.coerceIn(0, maxOf(0, size.cols - moving.spanX)),
+            gridY = targetY.coerceIn(0, maxOf(0, size.rows - moving.spanY))
+        )
+
+        val others = layout.filter { it.id != movingId }
+        val result = mutableListOf(placed)
+        val occupied = cellsOf(placed).toMutableSet()
+
+        // Stable widgets that don't conflict go first; displaced ones are pushed afterwards
+        val (stable, displaced) = others.partition { w -> !overlaps(placed, w) }
+        for (w in stable) { result.add(w); occupied += cellsOf(w) }
+
+        for (w in displaced) {
+            // A pushed widget that no longer fits at its size shrinks to one cell; if not even that is free, the move
+            // is refused. Leaving it in place, as before, drew two widgets on top of each other.
+            val pos = firstFree(w.spanX, w.spanY, occupied)
+            val resolved = if (pos != null) w.copy(gridX = pos.first, gridY = pos.second)
+                           else firstFree(1, 1, occupied)
+                               ?.let { w.copy(gridX = it.first, gridY = it.second, spanX = 1, spanY = 1) }
+                               ?: return null
+            result.add(resolved)
+            occupied += cellsOf(resolved)
+        }
+        return result
     }
 
-    return result
+    private fun firstFree(spanX: Int, spanY: Int, occupied: Set<Pair<Int, Int>>): Pair<Int, Int>? {
+        for (row in 0 until size.rows) for (col in 0 until size.cols) {
+            if (col + spanX > size.cols || row + spanY > size.rows) continue
+            if ((0 until spanX).all { dx -> (0 until spanY).all { dy -> (col + dx to row + dy) !in occupied } })
+                return col to row
+        }
+        return null
+    }
 }
 
-private fun buildOccupied(widgets: List<WidgetConfig>) = buildSet<Pair<Int, Int>> {
-    widgets.forEach { w -> for (dx in 0 until w.spanX) for (dy in 0 until w.spanY) add(w.gridX + dx to w.gridY + dy) }
-}
+private fun cellsOf(w: WidgetConfig): List<Pair<Int, Int>> =
+    (0 until w.spanX).flatMap { dx -> (0 until w.spanY).map { dy -> w.gridX + dx to w.gridY + dy } }
 
-private fun widgetsOverlap(a: WidgetConfig, b: WidgetConfig): Boolean =
+private fun overlaps(a: WidgetConfig, b: WidgetConfig): Boolean =
     a.gridX < b.gridX + b.spanX && a.gridX + a.spanX > b.gridX &&
     a.gridY < b.gridY + b.spanY && a.gridY + a.spanY > b.gridY
-
-private fun firstFreeGridPos(spanX: Int, spanY: Int, occupied: Set<Pair<Int, Int>>): Pair<Int, Int>? {
-    for (row in 0 until GRID_ROWS) for (col in 0 until GRID_COLS) {
-        if (col + spanX > GRID_COLS || row + spanY > GRID_ROWS) continue
-        if ((0 until spanX).all { dx -> (0 until spanY).all { dy -> (col + dx to row + dy) !in occupied } })
-            return col to row
-    }
-    return null
-}
