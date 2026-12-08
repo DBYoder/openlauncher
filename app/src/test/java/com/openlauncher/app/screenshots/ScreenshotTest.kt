@@ -2,6 +2,9 @@ package com.openlauncher.app.screenshots
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -16,6 +19,12 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.openlauncher.app.data.AppSettings
 import com.openlauncher.app.data.ClockStyle
 import com.openlauncher.app.data.defaultSoundboardPads
+import com.openlauncher.app.data.GridSize
+import com.openlauncher.app.data.WidgetConfig
+import com.openlauncher.app.data.WidgetType
+import com.openlauncher.app.model.NavDestination
+import com.openlauncher.app.ui.components.Sidebar
+import com.openlauncher.app.ui.screen.HomeScreen
 import com.openlauncher.app.model.NowPlayingState
 import com.openlauncher.app.model.WeatherState
 import com.openlauncher.app.ui.screen.SettingsScreen
@@ -104,6 +113,45 @@ abstract class ScreenshotTest {
             onPlayPause = {}, onNext = {}, onPrev = {}, onLaunchCarPlay = {}, onLaunchAndroidAuto = {}, onTapToOpenApp = {},
             isDayMode = day, modifier = Modifier.fillMaxSize()
         )
+    }
+
+    @Test fun home() = shootEach("home", 1280.dp, 720.dp) { day -> Home(AppSettings(), day) }
+
+    @Test fun homeWide5x2() = shootEach("home_5x2", 1280.dp, 720.dp) { day ->
+        val settings = AppSettings(
+            gridSize = GridSize(5, 2),
+            visibleWidgets = setOf(WidgetType.CLOCK, WidgetType.WEATHER, WidgetType.NOW_PLAYING, WidgetType.TELEMETRY,
+                WidgetType.SPEEDOMETER, WidgetType.TRIP_TRACKER),
+            widgetLayout = listOf(
+                WidgetConfig("CLOCK", 0, 0), WidgetConfig("WEATHER", 1, 0), WidgetConfig("TELEMETRY", 4, 0, spanY = 2),
+                WidgetConfig("SPEEDOMETER", 0, 1), WidgetConfig("NOW_PLAYING", 1, 1, spanX = 3),
+                WidgetConfig("TRIP_TRACKER", 2, 0, spanX = 2),
+            ),
+        )
+        Home(settings, day)
+    }
+
+    /** The home screen as MainActivity lays it out with the sidebar on the left. */
+    @Composable private fun Home(settings: AppSettings, day: Boolean) {
+        Row(Modifier.fillMaxSize()) {
+            Sidebar(
+                currentDest = NavDestination.HOME, settings = settings, installedIconFor = { null },
+                onNavigate = {}, onShortcutClick = {}, onShortcutLongPress = {}, onShortcutRemove = {},
+                onShortcutSetIcon = { _, _ -> }, onReorder = { _, _ -> }
+            )
+            VerticalDivider(Modifier.fillMaxHeight(), color = if (day) Color(0xFFCCCCCC) else Color(0xFF1A1A1A))
+            HomeScreen(
+                settings = settings,
+                weather = WeatherState(18.4, 2, 12.0, isDay = true, fetchedAtMs = System.currentTimeMillis()),
+                nowPlaying = NowPlayingState("Night Drive", "Open Road", albumArt = null, isPlaying = true, controller = null),
+                location = moving, bearing = 52f, isWifi = false, isData = false, isDayMode = day,
+                onPlayPause = {}, onNext = {}, onPrev = {}, onLaunchCarPlay = {}, onLaunchAndroidAuto = {},
+                onAssignCarPlay = {}, onAssignAndroidAuto = {}, onClearCarPlay = {}, onClearAndroidAuto = {},
+                onAssignPip = {}, onClearPip = {}, onLaunchPip = {}, onTapNowPlaying = {},
+                onUpdateWidget = { _, _, _ -> }, onMoveWidget = { _, _, _ -> }, onAddWidget = {}, onRemoveWidget = {},
+                onSetClockStyle = {}, modifier = Modifier.weight(1f).fillMaxHeight()
+            )
+        }
     }
 
     @Test fun settings() = shootEach("settings", 900.dp, 720.dp) { _ ->
