@@ -54,7 +54,7 @@ fun AppLibraryScreen(
     val headerColor   = MaterialTheme.colorScheme.onBackground
     val placeholderC  = LauncherTheme.colors.contentSecondary
     val dividerColor  = LauncherTheme.colors.divider
-    val emptyColor    = if (isDayMode) Color(0xFF888888) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+    val emptyColor    = LauncherTheme.colors.contentSecondary
     val fieldTextC    = MaterialTheme.colorScheme.onBackground
     val fieldBorderU  = LauncherTheme.colors.border
 
@@ -232,7 +232,7 @@ private fun AppTile(
         Text(
             text          = app.appName.uppercase(),
             style         = MaterialTheme.typography.labelSmall,
-            color         = if (isDayMode) Color(0xFF666666) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+            color         = LauncherTheme.colors.content,
             maxLines      = 1,
             overflow      = TextOverflow.Ellipsis,
             textAlign     = TextAlign.Center,

@@ -22,6 +22,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
 | 11 | Theming Engine: export / import themes as JSON (upstream roadmap) | Medium | M (after #9, #10) | Visual | [x] |
 | 12 | Configurable grid size (3x2 fixed today) for wide head units | Medium-high on 1920x720 screens | M | Several resolutions | [x] |
 | 13 | Split `LauncherViewModel` (radio, weather, apps) into repositories, incrementally | Low now, pays off over time | L | Smoke test | [x] |
+| 14 | Colour roles for the leftovers and the onboarding screen, so the Color Engine reaches everything | Medium | S | Visual | [x] |
 | - | Offline weather via FM RDS/TMC (upstream roadmap) | - | - | - | [-] |
 
 ## Notes
@@ -66,7 +67,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
   pairs, mostly used once or twice), so #9 will shift some greys slightly. Screenshots make that checkable. They run
   only with `-Pscreenshots`, in a CI step that cannot fail the build, and are attached to the release as
   `screenshot-*.png` (every widget, night and day, plus Settings).
-- **#9 colour roles:** `ui/theme/LauncherColors.kt` defines ten roles (content, contentSecondary, label, border, divider,
+- **#9 colour roles:** `ui/theme/LauncherColors.kt` defines eleven roles (content, contentSecondary, label, icon, border, divider,
   track, surface, surfaceVariant, disabled, danger), provided by `OpenLauncherTheme` and read with
   `LauncherTheme.colors`. Night roles are the user's text colour at fixed strengths — what the widgets already did;
   day roles are the most-used day greys. Step 1 converted 45 colour pairs in the nine widgets; deliberate one-offs (the
@@ -74,7 +75,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
   pairs in the Home screen, Settings, sidebar and app library. Those used fixed greys in night mode and now follow the
   text colour setting. About 40 pairs that matched no role closely (widget-library greys, the full-grid warning,
   sidebar overlays) stay local; the Color Engine can absorb them if they turn out to matter.
-- **#10 Color Engine:** Settings → Colour Roles lists the ten roles with their current colour. Tapping one opens the
+- **#10 Color Engine:** Settings → Colour Roles lists the roles with their current colour. Tapping one opens the
   colour picker; overrides are kept separately for night and day (`color_roles_night` / `color_roles_day`, saved as
   `role=AARRGGBB` pairs), apply on top of the theme, and can be reset one at a time or all at once.
 - **#11 Theming Engine:** Settings → Export Theme / Import Theme save and load a `.json` file through the system file
@@ -87,6 +88,12 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
   public members, so the screens did not change. The radio's text parsing and MCU tune frame are now a pure
   `RadioText` object with tests. Settings, shortcuts, apps and navigation stay in the ViewModel: they are small and
   share the settings flow.
+- **#14 leftover colours:** a new Icons role (text at 40% by night, #666666 by day) covers the status, control and
+  inactive icon tints that matched no role. About 35 more pairs now use roles, and the onboarding screen (22 fixed
+  colours, dark only) follows the text colour and overrides. Still fixed on purpose: accent highlights at night, black or
+  white text on accent buttons, album-art overlays, the trip widget's LCD skin, the Vitals amber/red warning levels,
+  the compass cardinal letters, the sidebar's translucent panel over the wallpaper, the full-grid warning and the green
+  "granted" state in onboarding.
 - **Dropped: RDS weather.** Android has no public API for RDS data; vendor radio apps expose at most the station name
   and radio text; TMC is essentially gone in North America and paid or encrypted elsewhere; RDS does not carry weather
   forecasts. #5 (cached forecast) is the realistic offline improvement.

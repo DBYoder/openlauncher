@@ -139,7 +139,7 @@ fun NowPlayingWidget(
 
         // 2. FLOATING MULTI-SOURCE SELECTOR (Top-Right, always overlayed)
         var menuExpanded by remember { mutableStateOf(false) }
-        val selectorIconColor = if (isDayMode) Color.Black.copy(alpha = 0.4f) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f)
+        val selectorIconColor = LauncherTheme.colors.icon
         
         Box(
             modifier = Modifier
@@ -209,7 +209,7 @@ private fun RadioDeck(
     modifier: Modifier = Modifier
 ) {
     val contentColor = LauncherTheme.colors.content
-    val dimColor     = if (isDayMode) Color(0xFF444444) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+    val dimColor     = LauncherTheme.colors.contentSecondary
     val borderColor  = LauncherTheme.colors.border
 
     if (hardwareRadio == null) {
@@ -270,8 +270,8 @@ private fun RadioDeck(
     val displayUnit = if (hardwareRadio.isAm) "kHz" else "MHz"
 
     val chipInactiveBg = LauncherTheme.colors.surfaceVariant
-    val chipActiveBg   = if (isDayMode) Color(0xFF222222) else Color(0xFFDDDDDD)
-    val chipActiveText = if (isDayMode) Color.White else Color(0xFF111111)
+    val chipActiveBg   = LauncherTheme.colors.content
+    val chipActiveText = LauncherTheme.colors.surface
 
     Column(
         modifier = modifier
@@ -569,7 +569,7 @@ private fun StandardMinimalPlayer(
                         if (hasCarPlay && hasAutoApp) {
                             androidx.compose.material3.VerticalDivider(
                                 modifier = Modifier.fillMaxHeight().padding(vertical = 16.dp),
-                                color = if (isDayMode) Color(0xFFBBBBBB) else Color(0xFF1E1E1E)
+                                color = LauncherTheme.colors.border
                             )
                         }
                         if (hasAutoApp) {
@@ -618,7 +618,7 @@ private fun StandardMinimalPlayer(
             val useDarkTheme = hasAlbumArt || !isDayMode
 
             val currentTextColor = if (hasAlbumArt) Color.White else LauncherTheme.colors.content
-            val currentSubTextColor = if (hasAlbumArt) Color.White.copy(alpha = 0.6f) else if (isDayMode) Color(0xFF666666) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+            val currentSubTextColor = if (hasAlbumArt) Color.White.copy(alpha = 0.6f) else LauncherTheme.colors.contentSecondary
             val currentProgressColor = if (useDarkTheme) accent else if (isDayMode) Color(0xFF111111) else accent
             val currentProgressTrack = currentTextColor.copy(alpha = 0.15f)
             val currentIconColor = currentTextColor.copy(alpha = 0.75f)

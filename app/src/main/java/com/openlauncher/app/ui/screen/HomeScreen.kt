@@ -120,8 +120,8 @@ fun HomeScreen(
         else         -> MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)
     }
     val headerTextColor   = if (isDayMode) Color(0xFF111111) else accent
-    val statusIconColor   = if (isDayMode) Color(0xFF444444) else Color(0xFF666666)
-    val controlIconColor  = if (isDayMode) Color(0xFF666666) else Color(0xFF444444)
+    val statusIconColor   = LauncherTheme.colors.icon
+    val controlIconColor  = LauncherTheme.colors.icon
 
     var resizingId    by remember { mutableStateOf<String?>(null) }
     var contextMenuId by remember { mutableStateOf<String?>(null) }
@@ -535,7 +535,7 @@ private fun WidgetContextMenu(
 ) {
     val menuBg    = LauncherTheme.colors.surface
     val menuBorder = LauncherTheme.colors.border
-    val menuDivider = if (isDayMode) Color(0xFFF1F3F5) else Color(0xFF1A1A1A)
+    val menuDivider = LauncherTheme.colors.divider
     Dialog(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -545,7 +545,7 @@ private fun WidgetContextMenu(
                 .padding(vertical = 4.dp)
                 .width(200.dp)
         ) {
-            val inactiveMenuTint = if (isDayMode) Color(0xFF777777) else Color(0xFF555555)
+            val inactiveMenuTint = LauncherTheme.colors.icon
             ContextRow("RESIZE", Icons.Default.OpenWith, accent, onResize, isDayMode = isDayMode)
             if (widgetId == "CLOCK") {
                 HorizontalDivider(color = menuDivider)
@@ -667,7 +667,7 @@ private fun WidgetResizeDialog(
     val maxSpanX = gridSize.cols - config.gridX
     val maxSpanY = gridSize.rows - config.gridY
 
-    val dialogBg     = if (isDayMode) Color(0xFFFFFFFF) else MaterialTheme.colorScheme.background
+    val dialogBg     = LauncherTheme.colors.surface
     val dialogText   = LauncherTheme.colors.content
     val cancelColor  = LauncherTheme.colors.contentSecondary
     AlertDialog(
@@ -713,9 +713,9 @@ private fun SpanRow(
     onChange: (Int) -> Unit
 ) {
     val textColor   = LauncherTheme.colors.content
-    val dimColor    = if (isDayMode) Color(0xFF495057) else Color(0xFF666666)
+    val dimColor    = LauncherTheme.colors.contentSecondary
     val disabledC   = LauncherTheme.colors.disabled
-    val inactiveBg  = if (isDayMode) Color(0xFFE9ECEF) else Color(0xFF2A2A2A)
+    val inactiveBg  = LauncherTheme.colors.surfaceVariant
     Row(
         verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -781,10 +781,10 @@ private fun WidgetLibraryDialog(
     onRemove: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val dialogBg    = if (isDayMode) Color(0xFFEEEEEE) else Color(0xFF0C0C0C)
+    val dialogBg    = LauncherTheme.colors.surface
     val dialogBorder = LauncherTheme.colors.border
-    val titleColor  = if (isDayMode) Color(0xFF495057) else Color(0xFF555555)
-    val closeColor  = if (isDayMode) Color(0xFF495057) else Color(0xFF444444)
+    val titleColor  = LauncherTheme.colors.label
+    val closeColor  = LauncherTheme.colors.icon
 
     val activeIds = settings.activeWidgetIds()
     val canAdd = settings.grid.canAdd(settings.widgetLayout, activeIds)
@@ -860,8 +860,8 @@ private fun WidgetLibraryCard(
     val enabled    = isActive || canAdd
     val cardBorder = if (isActive) accent else LauncherTheme.colors.divider
     val cardBg     = if (isActive) accent.copy(alpha = 0.15f) else LauncherTheme.colors.surface
-    val iconTint   = if (isActive) accent else if (isDayMode) Color(0xFF495057) else Color(0xFF333333)
-    val labelColor = if (isActive) accent else if (isDayMode) Color(0xFF212529) else Color(0xFF3A3A3A)
+    val iconTint   = if (isActive) accent else LauncherTheme.colors.icon
+    val labelColor = if (isActive) accent else LauncherTheme.colors.contentSecondary
 
     Column(
         modifier = Modifier
@@ -895,8 +895,8 @@ private fun WidgetLibraryCard(
             },
             color         = when {
                 isActive -> accent.copy(alpha = 0.75f)
-                !canAdd  -> if (isDayMode) Color(0xFFADB5BD) else Color(0xFF282828)
-                else     -> if (isDayMode) Color(0xFF495057) else Color(0xFF3A3A3A)
+                !canAdd  -> LauncherTheme.colors.disabled
+                else     -> LauncherTheme.colors.icon
             },
             fontSize      = 6.sp,
             letterSpacing = 1.sp,

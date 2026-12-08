@@ -22,6 +22,8 @@ data class LauncherColors(
     val contentSecondary: Color,
     /** Small printed labels and captions (e.g. "TRIP", "ALT"). */
     val label: Color,
+    /** Status, control and inactive icons; minor clock ticks. */
+    val icon: Color,
     /** Outlines: rings, buttons, input fields. */
     val border: Color,
     /** Hairline separators between rows and sections. */
@@ -41,6 +43,7 @@ data class LauncherColors(
         ColorRole.CONTENT -> content
         ColorRole.CONTENT_SECONDARY -> contentSecondary
         ColorRole.LABEL -> label
+        ColorRole.ICON -> icon
         ColorRole.BORDER -> border
         ColorRole.DIVIDER -> divider
         ColorRole.TRACK -> track
@@ -58,6 +61,7 @@ data class LauncherColors(
             content = pick(ColorRole.CONTENT),
             contentSecondary = pick(ColorRole.CONTENT_SECONDARY),
             label = pick(ColorRole.LABEL),
+            icon = pick(ColorRole.ICON),
             border = pick(ColorRole.BORDER),
             divider = pick(ColorRole.DIVIDER),
             track = pick(ColorRole.TRACK),
@@ -73,6 +77,7 @@ data class LauncherColors(
             content = text,
             contentSecondary = text.copy(alpha = 0.50f),
             label = text.copy(alpha = 0.32f),
+            icon = text.copy(alpha = 0.40f),
             border = text.copy(alpha = 0.15f),
             divider = text.copy(alpha = 0.10f),
             track = text.copy(alpha = 0.08f),
@@ -86,6 +91,7 @@ data class LauncherColors(
             content = Color(0xFF111111),
             contentSecondary = Color(0xFF888888),
             label = Color(0xFF777777),
+            icon = Color(0xFF666666),
             border = Color(0xFFCCCCCC),
             divider = Color(0xFFCCCCCC),
             track = Color(0xFFD6D6D6),

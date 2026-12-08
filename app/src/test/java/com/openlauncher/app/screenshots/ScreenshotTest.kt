@@ -28,6 +28,7 @@ import com.openlauncher.app.ui.screen.HomeScreen
 import com.openlauncher.app.model.NowPlayingState
 import com.openlauncher.app.model.WeatherState
 import com.openlauncher.app.ui.screen.SettingsScreen
+import com.openlauncher.app.ui.screen.OnboardingScreen
 import com.openlauncher.app.ui.theme.AccentBlue
 import com.openlauncher.app.ui.theme.OpenLauncherTheme
 import com.openlauncher.app.ui.widget.AltimeterWidget
@@ -153,6 +154,8 @@ abstract class ScreenshotTest {
             )
         }
     }
+
+    @Test fun onboarding() = shootEach("onboarding", 1280.dp, 720.dp) { _ -> OnboardingScreen(accent = accent, onComplete = {}) }
 
     @Test fun settings() = shootEach("settings", 900.dp, 720.dp) { _ ->
         SettingsScreen(settings = AppSettings(), accent = accent, onUpdate = {}, onReset = {}, modifier = Modifier.fillMaxSize())

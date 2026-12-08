@@ -80,8 +80,9 @@ private fun AnalogClock(cal: Calendar, accent: Color, isDayMode: Boolean = false
     val second = cal.get(Calendar.SECOND).toFloat()
 
     val ringColor = LauncherTheme.colors.border
+    val hourTickColor = LauncherTheme.colors.icon
     val minuteHandColor = LauncherTheme.colors.content
-    val pivotBg = if (isDayMode) Color(0xFFEEEEEE) else Color(0xFF1E1E1E)
+    val pivotBg = LauncherTheme.colors.surfaceVariant
 
     Box(modifier = Modifier.fillMaxSize()) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -110,7 +111,7 @@ private fun AnalogClock(cal: Calendar, accent: Color, isDayMode: Boolean = false
                 drawLine(
                     color       = when {
                         isQuarter -> accent.copy(alpha = 0.9f)
-                        isHour    -> if (isDayMode) Color(0xFF888888) else Color(0xFF555555)
+                        isHour    -> hourTickColor
                         else      -> ringColor
                     },
                     start       = Offset(cx + cos(angle) * radius * inner, cy + sin(angle) * radius * inner),
@@ -163,7 +164,7 @@ private fun AnalogClock(cal: Calendar, accent: Color, isDayMode: Boolean = false
         // Date inset — centered, above 6 o'clock position like a real watch
         Text(
             text      = shortDateString(cal),
-            color     = if (isDayMode) Color(0xFF999999) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
+            color     = LauncherTheme.colors.icon,
             fontSize  = 9.sp,
             letterSpacing = 1.5.sp,
             modifier  = Modifier

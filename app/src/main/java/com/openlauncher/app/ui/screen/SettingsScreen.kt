@@ -291,7 +291,7 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value         = nameInput,
                         onValueChange = { nameInput = it },
-                        placeholder   = { Text("MY CAR", color = if (isDayMode) Color(0xFF999999) else Color(0xFF444444), fontSize = 12.sp) },
+                        placeholder   = { Text("MY CAR", color = LauncherTheme.colors.label, fontSize = 12.sp) },
                         singleLine    = true,
                         textStyle     = LocalTextStyle.current.copy(fontSize = 12.sp, color = LauncherTheme.colors.content),
                         colors        = outlinedFieldColors(accent),
@@ -506,7 +506,7 @@ fun SettingsScreen(
                     if (settings.useGradient) {
                         androidx.compose.material3.Icon(
                             Icons.Default.ArrowForward, null,
-                            tint = if (isDayMode) Color(0xFF999999) else Color(0xFF555555), modifier = Modifier.size(14.dp)
+                            tint = LauncherTheme.colors.icon, modifier = Modifier.size(14.dp)
                         )
                         // End color swatch
                         Box(
@@ -904,7 +904,7 @@ fun SettingsScreen(
 
         Text(
             text          = "v0.0.5  ·  Made by David Lam  ·  2026",
-            color         = if (isDayMode) Color(0xFFAAAAAA) else Color(0xFF2A2A2A),
+            color         = LauncherTheme.colors.label,
             fontSize      = 10.sp,
             letterSpacing = 1.sp,
             modifier      = Modifier
@@ -1037,7 +1037,7 @@ private fun ColorRoleList(
 private fun GridStepper(label: String, value: Int, range: IntRange, accent: Color, onValue: (Int) -> Unit) {
     val isDayMode = LocalDayMode.current
     val textColor = LauncherTheme.colors.content
-    val dimColor  = if (isDayMode) Color(0xFFBBBBBB) else Color(0xFF333333)
+    val dimColor  = LauncherTheme.colors.disabled
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, color = dimColor, fontSize = 8.sp, letterSpacing = 1.sp)
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1113,7 +1113,7 @@ private fun ColumnScope.SettingsButton(
     val isDayMode  = LocalDayMode.current
     val labelColor = LauncherTheme.colors.content
     val subColor   = LauncherTheme.colors.label
-    val chevronC   = if (isDayMode) Color(0xFFBBBBBB) else Color(0xFF2A2A2A)
+    val chevronC   = LauncherTheme.colors.border
     val iconTint   = if (isDayMode) Color(0xFF777777) else MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
     Row(
         modifier = Modifier
@@ -1151,7 +1151,7 @@ private fun outlinedFieldColors(accent: Color): androidx.compose.material3.TextF
         unfocusedTextColor   = textColor,
         cursorColor          = accent,
         focusedLabelColor    = accent,
-        unfocusedLabelColor  = if (isDayMode) Color(0xFF888888) else Color(0xFF666666)
+        unfocusedLabelColor  = LauncherTheme.colors.contentSecondary
     )
 }
 
@@ -1161,9 +1161,9 @@ private fun switchColors(accent: Color): androidx.compose.material3.SwitchColors
     return SwitchDefaults.colors(
         checkedThumbColor    = if (isDayMode) Color.White else Color.Black,
         checkedTrackColor    = accent,
-        uncheckedThumbColor  = if (isDayMode) Color(0xFFBBBBBB) else Color(0xFF888888),
+        uncheckedThumbColor  = LauncherTheme.colors.contentSecondary,
         uncheckedTrackColor  = LauncherTheme.colors.divider,
-        uncheckedBorderColor = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF3A3A3A)
+        uncheckedBorderColor = LauncherTheme.colors.border
     )
 }
 

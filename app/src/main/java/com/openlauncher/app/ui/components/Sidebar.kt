@@ -500,7 +500,7 @@ private fun NavButton(
 ) {
     val isDayMode = LocalDayMode.current
     val activeIconColor = LauncherTheme.colors.content
-    val activeBg = if (isDayMode) Color(0xFF000000).copy(alpha = 0.08f) else Color.White.copy(alpha = 0.06f)
+    val activeBg = LauncherTheme.colors.track
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier

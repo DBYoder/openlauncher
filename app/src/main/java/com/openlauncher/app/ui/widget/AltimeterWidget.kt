@@ -34,7 +34,7 @@ fun AltimeterWidget(
     isDayMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val iconTint = if (isDayMode) Color(0xFF333333) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.85f)
+    val iconTint = LauncherTheme.colors.content
     val labelColor = LauncherTheme.colors.label
     val context = LocalContext.current
 

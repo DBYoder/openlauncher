@@ -8,6 +8,7 @@ enum class ColorRole(val key: String, val title: String, val description: String
     CONTENT("content", "Text", "Main text, numbers, clock hands"),
     CONTENT_SECONDARY("content_secondary", "Secondary Text", "Units, conditions, sublabels"),
     LABEL("label", "Labels", "Small captions and section titles"),
+    ICON("icon", "Icons", "Status, control and inactive icons"),
     BORDER("border", "Borders", "Rings, buttons, input fields"),
     DIVIDER("divider", "Dividers", "Lines between rows and sections"),
     TRACK("track", "Tracks", "Empty part of bars and gauges"),
