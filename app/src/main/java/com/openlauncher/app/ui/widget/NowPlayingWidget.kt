@@ -1,5 +1,6 @@
 package com.openlauncher.app.ui.widget
 
+import com.openlauncher.app.ui.theme.LauncherTheme
 import android.media.MediaMetadata
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi

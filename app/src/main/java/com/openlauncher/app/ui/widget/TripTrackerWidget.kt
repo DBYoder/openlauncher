@@ -1,5 +1,6 @@
 package com.openlauncher.app.ui.widget
 
+import com.openlauncher.app.ui.theme.LauncherTheme
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build

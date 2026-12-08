@@ -1,5 +1,6 @@
 package com.openlauncher.app.ui.widget
 
+import com.openlauncher.app.ui.theme.LauncherTheme
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
