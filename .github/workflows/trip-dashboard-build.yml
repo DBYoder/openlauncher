@@ -8,6 +8,11 @@ on:
 permissions:
   contents: write
 
+# One build at a time; a newer push replaces an older run (the release always holds the latest build).
+concurrency:
+  group: trip-dashboard-build
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest

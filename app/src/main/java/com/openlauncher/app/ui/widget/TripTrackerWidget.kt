@@ -1,5 +1,10 @@
 package com.openlauncher.app.ui.widget
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,7 +26,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.openlauncher.app.trip.TripStatus
 import com.openlauncher.app.trip.TripStore
@@ -56,6 +63,26 @@ fun TripTrackerWidget(
     LaunchedEffect(trip.status) {
         // Tick once a second so the clocks move between GPS fixes.
         if (trip.status == TripStatus.RUNNING) while (true) { delay(1000); TripStore.tick() }
+    }
+
+    // Starting (or resuming) a trip asks for what the recording needs and is missing: location (without it the
+    // service cannot read GPS and the trip records nothing) and, on Android 13+, notifications (without it the
+    // "recording your trip" notification is hidden). The trip starts whatever the answer; the widget shows NO GPS.
+    val context = LocalContext.current
+    var pendingTripAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val permissionRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        pendingTripAction?.invoke()
+        pendingTripAction = null
+    }
+    fun withTripPermissions(action: () -> Unit) {
+        val wanted = buildList {
+            add(Manifest.permission.ACCESS_FINE_LOCATION)
+            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+        }.filter { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
+        if (wanted.isEmpty()) { action(); return }
+        pendingTripAction = action
+        runCatching { permissionRequest.launch(wanted.toTypedArray()) }
+            .onFailure { pendingTripAction = null; action() } // no activity to ask from: start anyway
     }
 
     var activeMode by rememberSaveable { mutableStateOf("TRIP") } // "TRIP" or "0-100"
@@ -502,9 +529,9 @@ fun TripTrackerWidget(
                         accelEndTime = 0L
                     } else {
                         when (trip.status) {
-                            TripStatus.NOT_STARTED -> TripStore.start()
+                            TripStatus.NOT_STARTED -> withTripPermissions { TripStore.start() }
                             TripStatus.RUNNING -> TripStore.pause()
-                            TripStatus.PAUSED -> TripStore.resume()
+                            TripStatus.PAUSED -> withTripPermissions { TripStore.resume() }
                             TripStatus.FINISHED -> {}
                         }
                     }

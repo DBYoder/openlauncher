@@ -13,7 +13,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
 | 3 | One widget registry (`WidgetType`) instead of IDs repeated in ~8 places and 9 `showX` flags | High: adding or changing a widget touches one place | M | Add / remove / move widgets | [x] |
 | 4 | Null-safe loading of saved JSON settings (Gson skips Kotlin defaults) | Medium: removes a crash class when fields are added later | S | No | [x] |
 | 5 | Cache the last weather forecast and show its age when offline | Medium: matches the offline-first goal | S | Airplane mode | [x] |
-| 6 | Trip widget: ask for the notification permission on Android 13+ when a trip starts | Medium: the "recording" notification is otherwise hidden | S | Yes | [ ] |
+| 6 | Trip widget: ask for the notification permission on Android 13+ when a trip starts | Medium: the "recording" notification is otherwise hidden | S | Yes | [x] |
 | 7 | Update the Compose BOM (2024.09) and related libraries | Low-medium: fixes and performance | S | Smoke test | [ ] |
 | 8 | One shared location source (trip service feeds speedometer, compass, trip widget) | Medium: one GPS listener, consistent speed readouts | M | Drive | [ ] |
 | 9 | Semantic colour roles (replace ~250 hard-coded colours, 123 day/night pairs) | High: prerequisite for #10 and #11 | L | Visual check, day and night | [ ] |
@@ -44,6 +44,8 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
 - **#5 weather cache:** the last reading is saved (`data/WeatherCache.kt`) and shown after a reboot without a
   connection, with "50 MIN AGO" / "3 H AGO" once it is 45 minutes old. It is dropped after 6 hours or 100 km. A failed
   fetch now retries after 2 minutes instead of waiting the full 30, so a short hotspot session is enough.
+- **#6 permissions:** starting or resuming a trip asks for location (without it nothing is recorded) and, on
+  Android 13+, notifications, if either is missing. The trip starts whatever the answer.
 - **Dropped: RDS weather.** Android has no public API for RDS data; vendor radio apps expose at most the station name
   and radio text; TMC is essentially gone in North America and paid or encrypted elsewhere; RDS does not carry weather
   forecasts. #5 (cached forecast) is the realistic offline improvement.
