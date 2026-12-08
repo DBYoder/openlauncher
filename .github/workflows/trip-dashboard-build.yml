@@ -145,7 +145,7 @@ jobs:
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: python3 .github/scripts/smoke_test.py "$(find apks -name app-release.apk | head -1)" "$(find apks -name app-debug.apk | head -1)" smoke-shots
+          script: python3 -u .github/scripts/smoke_test.py "$(find apks -name app-release.apk | head -1)" "$(find apks -name app-debug.apk | head -1)" smoke-shots
       - name: Upload smoke-test screenshots
         if: always()
         uses: actions/upload-artifact@v7

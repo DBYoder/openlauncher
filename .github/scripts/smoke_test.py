@@ -174,14 +174,18 @@ check_alive("settings")
 
 if scroll_to("Show colour roles"):
     tap("Show colour roles", where="colour roles")
-    if not wait_for("Inactive Surfaces", 10):
+    # The button turns into "Hide colour roles"; the list opens below it, often past the bottom of the screen
+    if not wait_for("Hide colour roles", 10):
         fail("Colour roles did not expand")
-    screenshot("colour-roles")
+    if scroll_to("Inactive Surfaces", swipes=4):
+        screenshot("colour-roles")
+    else:
+        warnings.append("Colour roles expanded but the role list was not found")
     check_alive("colour roles")
 else:
     warnings.append("Colour Roles row not found")
 
-if scroll_to("Crash Log"):
+if scroll_to("Crash Log", swipes=20):
     tap("Crash Log", where="crash log")
     if not wait_for("No crashes recorded.", 10):
         fail("Crash log dialog did not show 'No crashes recorded.'")
