@@ -55,13 +55,17 @@ jobs:
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # The release is updated in place (APK replaced, notes rewritten) rather than deleted and recreated, so the
+        # download link never disappears mid-build; when builds overlapped, delete-and-recreate also made them fail
+        # with HTTP 403. It is created only if missing. The notes say which commit the APK was built from.
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk openlauncher-trip-debug.apk
-          gh release delete trip-dashboard-latest --cleanup-tag --yes || true
-          printf 'Debug build of commit %s. Sideload only. Replaced on every push.\n\n%s\n\nSigning certificate SHA-256: %s\n' \
+          printf 'Debug build of commit %s (branch claude/trip-dashboard). Sideload only. Replaced on every push.\n\n%s\n\nSigning certificate SHA-256: %s\n' \
             "${GITHUB_SHA::7}" "$SIGNING_NOTE" "$SIGNING_CERT" > notes.md
-          gh release create trip-dashboard-latest openlauncher-trip-debug.apk \
-            --prerelease \
-            --target "$GITHUB_SHA" \
-            --title "Open Launcher + trip dashboard (latest build)" \
-            --notes-file notes.md
+          if gh release view trip-dashboard-latest > /dev/null 2>&1; then
+            gh release upload trip-dashboard-latest openlauncher-trip-debug.apk --clobber
+            gh release edit trip-dashboard-latest --notes-file notes.md --title "Open Launcher + trip dashboard (latest build)"
+          else
+            gh release create trip-dashboard-latest openlauncher-trip-debug.apk --prerelease --target "$GITHUB_SHA" \
+              --title "Open Launcher + trip dashboard (latest build)" --notes-file notes.md
+          fi
