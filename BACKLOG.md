@@ -30,7 +30,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
 | 19 | Full settings backup and restore | Medium: survives factory resets | S | Back up, reset, restore | [x] |
 | 20 | Lock editing while driving (10 km/h, unlocks 3 s after stopping) | Medium: safety | S | Drive | [x] |
 | 21 | Stable release to roll back to (promote / rollback workflow) | High: a safe fallback in the car | S | Run it once | [~] |
-| 22 | Emulator smoke test of every build in CI | High: catches R8 and start-up crashes | S | No | [~] |
+| 22 | Emulator smoke test of every build in CI | High: catches R8 and start-up crashes | S | No | [x] |
 | 23 | Simulated drive (developer option) | Medium: test trip and lock parked | S | Try it in the driveway | [x] |
 | 24 | Measure trip reload; compact the log if slow | Low | XS | No | [x] |
 | 25 | CI actions on current major versions | Low: avoids deprecation breakage | XS | No | [x] |
