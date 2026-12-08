@@ -9,6 +9,7 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Bundle
+import android.os.SystemClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.atan2
@@ -66,8 +67,11 @@ class LocationCompassManager(context: Context) {
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
     }
 
+    private val fixSelection = FixSelection()
+
     private val locationListener = object : LocationListener {
         override fun onLocationChanged(loc: Location) {
+            if (!fixSelection.accept(loc.provider == LocationManager.GPS_PROVIDER, SystemClock.elapsedRealtime())) return
             _location.value = LocationData(
                 latitude  = loc.latitude,
                 longitude = loc.longitude,
@@ -119,8 +123,10 @@ class LocationCompassManager(context: Context) {
         // GPS Provider (Works 100% offline, sat-based)
         try {
             if (locationManager.allProviders.contains(LocationManager.GPS_PROVIDER)) {
+                // Every second, no distance filter: with a 5 m filter a stopped car got no fixes, so the
+                // speedometer kept showing the last moving speed (e.g. 8 mph at a red light)
                 locationManager.requestLocationUpdates(
-                    LocationManager.GPS_PROVIDER, 3000L, 5f, locationListener
+                    LocationManager.GPS_PROVIDER, 1000L, 0f, locationListener
                 )
                 locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let {
                     locationListener.onLocationChanged(it)
@@ -145,5 +151,6 @@ class LocationCompassManager(context: Context) {
         sensorManager.unregisterListener(sensorListener)
         locationManager.removeUpdates(locationListener)
         lastLocationForBearing = null
+        fixSelection.reset()
     }
 }

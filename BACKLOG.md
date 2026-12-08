@@ -14,8 +14,8 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
 | 4 | Null-safe loading of saved JSON settings (Gson skips Kotlin defaults) | Medium: removes a crash class when fields are added later | S | No | [x] |
 | 5 | Cache the last weather forecast and show its age when offline | Medium: matches the offline-first goal | S | Airplane mode | [x] |
 | 6 | Trip widget: ask for the notification permission on Android 13+ when a trip starts | Medium: the "recording" notification is otherwise hidden | S | Yes | [x] |
-| 7 | Update the Compose BOM (2024.09) and related libraries | Low-medium: fixes and performance | S | Smoke test | [ ] |
-| 8 | One shared location source (trip service feeds speedometer, compass, trip widget) | Medium: one GPS listener, consistent speed readouts | M | Drive | [ ] |
+| 7 | Update the Compose BOM (2024.09) and related libraries | Low-medium: fixes and performance | S | Smoke test | [ ] deferred |
+| 8 | Launcher location: GPS every second, network fixes only as a fallback (re-scoped) | High: speedometer no longer stuck at the last speed when stopped; no drops to 0 mph / 0 m | S | Drive | [x] |
 | 9 | Semantic colour roles (replace ~250 hard-coded colours, 123 day/night pairs) | High: prerequisite for #10 and #11 | L | Visual check, day and night | [ ] |
 | 10 | Advanced Color Engine: per-role colour overrides in Settings (upstream roadmap) | Medium | M (after #9) | Visual | [ ] |
 | 11 | Theming Engine: export / import themes as JSON (upstream roadmap) | Medium | M (after #9, #10) | Visual | [ ] |
@@ -46,6 +46,15 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
   fetch now retries after 2 minutes instead of waiting the full 30, so a short hotspot session is enough.
 - **#6 permissions:** starting or resuming a trip asks for location (without it nothing is recorded) and, on
   Android 13+, notifications, if either is missing. The trip starts whatever the answer.
+- **#7 deferred:** Google's Maven repository is not reachable from the environment this work was done in, so newer
+  Compose versions could not be checked; guessing would mean fixing the build by trial and error in CI. Do it from a
+  machine with Android Studio, or let Dependabot propose it.
+- **#8 re-scoped.** Merging the launcher's and the trip service's GPS listeners saves almost nothing (Android shares
+  one GPS receiver between listeners). Looking at the launcher's own listener found two real bugs instead: GPS was
+  requested only after 5 m of movement, so a stopped car got no fixes and the speedometer, compass and altimeter kept
+  the last moving values; and network (cell / Wi-Fi) fixes, which have no speed or altitude, went into the same
+  stream, so the speedometer dropped to 0 and the altimeter to 0 m whenever one arrived. GPS is now requested every
+  second with no distance filter, and network fixes are used only after 10 s without GPS (`util/FixSelection.kt`).
 - **Dropped: RDS weather.** Android has no public API for RDS data; vendor radio apps expose at most the station name
   and radio text; TMC is essentially gone in North America and paid or encrypted elsewhere; RDS does not carry weather
   forecasts. #5 (cached forecast) is the realistic offline improvement.
