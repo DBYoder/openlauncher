@@ -19,7 +19,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
 | 9a | Screenshot previews in CI (Robolectric + Roborazzi), attached to the release | High: the only way to check visual changes without the head unit; prerequisite for #9 | M | No | [x] |
 | 9 | Semantic colour roles (replace ~250 hard-coded colours, 123 day/night pairs) | High: prerequisite for #10 and #11 | L | Visual check, day and night | [x] |
 | 10 | Advanced Color Engine: per-role colour overrides in Settings (upstream roadmap) | Medium | M (after #9) | Visual | [x] |
-| 11 | Theming Engine: export / import themes as JSON (upstream roadmap) | Medium | M (after #9, #10) | Visual | [ ] |
+| 11 | Theming Engine: export / import themes as JSON (upstream roadmap) | Medium | M (after #9, #10) | Visual | [x] |
 | 12 | Configurable grid size (3x2 fixed today) for wide head units | Medium-high on 1920x720 screens | M | Several resolutions | [x] |
 | 13 | Split `LauncherViewModel` (radio, weather, apps) into repositories, incrementally | Low now, pays off over time | L | Smoke test | [ ] |
 | - | Offline weather via FM RDS/TMC (upstream roadmap) | - | - | - | [-] |
@@ -77,6 +77,11 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
 - **#10 Color Engine:** Settings → Colour Roles lists the ten roles with their current colour. Tapping one opens the
   colour picker; overrides are kept separately for night and day (`color_roles_night` / `color_roles_day`, saved as
   `role=AARRGGBB` pairs), apply on top of the theme, and can be reset one at a time or all at once.
+- **#11 Theming Engine:** Settings → Export Theme / Import Theme save and load a `.json` file through the system file
+  picker. A theme holds the accent, text colour, background (colour, gradient), font and both role-override sets, and
+  nothing about layout or shortcuts. Loading applies only the keys present, ignores bad values, and refuses files that
+  are not themes or are from a newer version. Example:
+  `{"format": "openlauncher-theme", "version": 1, "accent": "#FFFFB000", "nightRoles": {"divider": "#33FFB000"}}`.
 - **Dropped: RDS weather.** Android has no public API for RDS data; vendor radio apps expose at most the station name
   and radio text; TMC is essentially gone in North America and paid or encrypted elsewhere; RDS does not carry weather
   forecasts. #5 (cached forecast) is the realistic offline improvement.

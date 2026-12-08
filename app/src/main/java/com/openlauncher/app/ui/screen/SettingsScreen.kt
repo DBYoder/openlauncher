@@ -4,6 +4,7 @@ import com.openlauncher.app.ui.theme.LauncherTheme
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -37,6 +38,7 @@ import com.openlauncher.app.data.UnitSystem
 import com.openlauncher.app.data.GridSize
 import com.openlauncher.app.data.withGridSize
 import com.openlauncher.app.data.ColorRole
+import com.openlauncher.app.data.ThemeJson
 import com.openlauncher.app.data.colorOverrides
 import com.openlauncher.app.data.withColorOverride
 import androidx.compose.ui.graphics.compositeOver
@@ -65,6 +67,37 @@ fun SettingsScreen(
     var showFontColorPicker   by remember { mutableStateOf(false) }
     var showColorRoles        by remember { mutableStateOf(false) }
     var editingRole           by remember { mutableStateOf<ColorRole?>(null) }
+
+    val themeExporter = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val ok = runCatching {
+            context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(ThemeJson.export(settings).toByteArray()) }
+        }.isSuccess
+        Toast.makeText(context, if (ok) "Theme saved" else "Couldn't save the theme", Toast.LENGTH_SHORT).show()
+    }
+    val themeImporter = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val text = runCatching {
+            context.contentResolver.openInputStream(uri)!!.use { input ->
+                // A theme is a couple of KB; refuse anything large rather than reading it all
+                val bytes = input.readNBytesCompat(256 * 1024 + 1)
+                if (bytes.size > 256 * 1024) null else bytes.decodeToString()
+            }
+        }.getOrNull()
+        val message = when (val result = text?.let { ThemeJson.import(it, settings) }) {
+            is ThemeJson.Result.Loaded -> {
+                onUpdate { (ThemeJson.import(text, this) as? ThemeJson.Result.Loaded)?.settings ?: this }
+                "Loaded theme: ${result.name}"
+            }
+            is ThemeJson.Result.Rejected -> result.reason
+            null -> "Couldn't read that file"
+        }
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
 
     // OpenDocument (not GetContent): only SAF document URIs carry a persistable
     // grant, so this is what actually keeps the wallpaper readable after reboot
@@ -554,6 +587,27 @@ fun SettingsScreen(
                     onClear = { role -> onUpdate { withColorOverride(isDayMode, role, null) } }
                 )
             }
+
+            SettingsDivider()
+
+            // Theming Engine: save / load the look as a JSON file
+            SettingsButton(
+                label    = "Export Theme",
+                sublabel = "Save colours, background, font and colour roles to a file",
+                icon     = Icons.Default.Upload,
+                accent   = accent,
+                onClick  = { themeExporter.launch("openlauncher-theme.json") }
+            )
+
+            SettingsDivider()
+
+            SettingsButton(
+                label    = "Import Theme",
+                sublabel = "Load a theme file; layout and shortcuts stay as they are",
+                icon     = Icons.Default.Download,
+                accent   = accent,
+                onClick  = { themeImporter.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+            )
 
             SettingsDivider()
 
@@ -1128,4 +1182,16 @@ private fun fontDisplayName(font: AppFont): String = when (font) {
     AppFont.SYSTEM          -> "System"
     AppFont.JETBRAINS_MONO  -> "JetBrains Mono"
     AppFont.SOURCE_CODE_PRO -> "Source Code Pro"
+}
+
+/** Reads at most [limit] bytes (InputStream.readNBytes needs API 33; minSdk is 21). */
+private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    while (out.size() < limit) {
+        val n = read(buffer, 0, minOf(buffer.size, limit - out.size()))
+        if (n < 0) break
+        out.write(buffer, 0, n)
+    }
+    return out.toByteArray()
 }
