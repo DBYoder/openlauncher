@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 
 /**
@@ -60,6 +61,18 @@ object TripStore {
     @Synchronized fun onFix(fix: Fix) {
         if (appContext == null || current().status != TripStatus.RUNNING) return
         record(TrackEvent.Gps(fix))
+    }
+
+    /**
+     * Every event of the current trip, read on the log's writer thread so writes still queued are included.
+     * Blocks: call it off the main thread.
+     */
+    fun events(): List<TrackEvent> {
+        if (appContext == null) return emptyList()
+        return io.submit(Callable {
+            val f = file()
+            if (f.isFile) f.useLines { EventLog.decodeAll(it) } else emptyList()
+        }).get()
     }
 
     private fun ready() = appContext != null

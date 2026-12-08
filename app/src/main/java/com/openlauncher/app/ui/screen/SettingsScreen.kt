@@ -48,6 +48,13 @@ import androidx.compose.ui.graphics.compositeOver
 import com.openlauncher.app.ui.theme.LocalDayMode
 import com.openlauncher.app.util.SunriseSunset
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.openlauncher.app.trip.Gpx
+import com.openlauncher.app.trip.TripStore
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.delay
 import com.openlauncher.app.ui.components.ColorPickerDialog
 import com.openlauncher.app.ui.components.ConfirmDialog
@@ -73,6 +80,21 @@ fun SettingsScreen(
     var showCrashLog          by remember { mutableStateOf(false) }
     var crashLogVersion       by remember { mutableStateOf(0) }
 
+    val scope = rememberCoroutineScope()
+    var pendingGpx by remember { mutableStateOf<String?>(null) }
+    val gpxExporter = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/gpx+xml")
+    ) { uri: Uri? ->
+        val gpx = pendingGpx
+        pendingGpx = null
+        if (uri == null || gpx == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(gpx.toByteArray()) } }.isSuccess
+            }
+            Toast.makeText(context, if (ok) "Trip saved" else "Couldn't save the trip", Toast.LENGTH_SHORT).show()
+        }
+    }
     val themeExporter = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri: Uri? ->
@@ -873,6 +895,33 @@ fun SettingsScreen(
                     modifier      = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                 )
             }
+        }
+
+        // ── Trip ─────────────────────────────────────────────────────────────
+        SettingsSection("Trip") {
+            SettingsButton(
+                label    = "Export Trip (GPX)",
+                sublabel = "Save the current trip's route for Google Earth, Strava or any map app",
+                icon     = Icons.Default.Map,
+                accent   = accent,
+                onClick  = {
+                    scope.launch {
+                        val now = System.currentTimeMillis()
+                        val gpx = withContext(Dispatchers.IO) {
+                            val events = TripStore.events()
+                            val start = events.firstOrNull()?.timeMs ?: now
+                            Gpx.build(events, "Trip " + SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(start)))
+                                ?.let { it to start }
+                        }
+                        if (gpx == null) {
+                            Toast.makeText(context, "The current trip has no GPS points yet", Toast.LENGTH_SHORT).show()
+                        } else {
+                            pendingGpx = gpx.first
+                            gpxExporter.launch("trip-" + SimpleDateFormat("yyyy-MM-dd-HHmm", Locale.US).format(Date(gpx.second)) + ".gpx")
+                        }
+                    }
+                }
+            )
         }
 
         // ── Updates ──────────────────────────────────────────────────────────
