@@ -39,6 +39,7 @@ import com.openlauncher.app.data.GridSize
 import com.openlauncher.app.data.withGridSize
 import com.openlauncher.app.data.ColorRole
 import com.openlauncher.app.data.ThemeJson
+import com.openlauncher.app.util.appVersionName
 import com.openlauncher.app.data.colorOverrides
 import com.openlauncher.app.data.withColorOverride
 import androidx.compose.ui.graphics.compositeOver
@@ -903,7 +904,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(32.dp))
 
         Text(
-            text          = "v0.0.5  ·  Made by David Lam  ·  2026",
+            text          = "v${context.appVersionName()}  ·  Made by David Lam  ·  2026",
             color         = LauncherTheme.colors.label,
             fontSize      = 10.sp,
             letterSpacing = 1.sp,

@@ -1,6 +1,7 @@
 package com.openlauncher.app.ui.screen
 
 import com.openlauncher.app.ui.theme.LauncherTheme
+import com.openlauncher.app.util.appVersionName
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -155,7 +156,7 @@ fun OnboardingScreen(
                 }
 
                 Text(
-                    text = "v0.0.5",
+                    text = "v${context.appVersionName()}",
                     color = LauncherTheme.colors.disabled,
                     fontSize = 9.sp,
                     letterSpacing = 1.sp

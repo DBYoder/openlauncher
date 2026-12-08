@@ -13,8 +13,12 @@ android {
         applicationId  = "com.openlauncher.app"
         minSdk         = 21
         targetSdk      = 36
-        versionCode    = 6
-        versionName    = "0.0.5"
+        // CI builds number themselves from the workflow run, so every sideloaded build is newer than the last one
+        // (Android refuses to install a lower versionCode over a higher one) and Settings shows which commit it is.
+        val ciRun = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+        val ciSha = System.getenv("GITHUB_SHA")?.take(7)
+        versionCode    = if (ciRun != null) 1000 + ciRun else 6
+        versionName    = if (ciRun != null) "0.0.5-trip.$ciRun ($ciSha)" else "0.0.5-local"
     }
 
     // Sideloaded test builds need the same key every time: Android refuses to install an update signed with a different
