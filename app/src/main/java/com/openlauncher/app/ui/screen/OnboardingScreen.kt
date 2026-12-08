@@ -104,8 +104,8 @@ fun OnboardingScreen(
                 .offset(x = 100.dp, y = 100.dp)
                 .background(
                     Brush.radialGradient(
-                        colors = listOf(accent.copy(alpha = 0.15f), Color.Transparent),
-                        radius = 600f
+                        // No fixed radius: the default fits the box, so the glow fades out instead of ending in a square edge
+                        colors = listOf(accent.copy(alpha = 0.15f), Color.Transparent)
                     )
                 )
         )
