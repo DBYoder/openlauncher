@@ -16,6 +16,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
 | 6 | Trip widget: ask for the notification permission on Android 13+ when a trip starts | Medium: the "recording" notification is otherwise hidden | S | Yes | [x] |
 | 7 | Update the Compose BOM (2024.09) and related libraries | Low-medium: fixes and performance | S | Smoke test | [ ] deferred |
 | 8 | Launcher location: GPS every second, network fixes only as a fallback (re-scoped) | High: speedometer no longer stuck at the last speed when stopped; no drops to 0 mph / 0 m | S | Drive | [x] |
+| 9a | Screenshot previews in CI (Robolectric + Roborazzi), attached to the release | High: the only way to check visual changes without the head unit; prerequisite for #9 | M | No | [~] |
 | 9 | Semantic colour roles (replace ~250 hard-coded colours, 123 day/night pairs) | High: prerequisite for #10 and #11 | L | Visual check, day and night | [ ] |
 | 10 | Advanced Color Engine: per-role colour overrides in Settings (upstream roadmap) | Medium | M (after #9) | Visual | [ ] |
 | 11 | Theming Engine: export / import themes as JSON (upstream roadmap) | Medium | M (after #9, #10) | Visual | [ ] |
@@ -61,6 +62,10 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
   position is kept; they come back from the widget library). The old "2×2 layout" migration now only applies to
   settings saved before the grid size existed, since a 2-column layout is normal now. A random test runs add / hide /
   move / resize / resize-the-grid sequences on all 15 grid sizes.
+- **#9a, added:** the colours are too inconsistent for a no-visual-change refactor (about 45 different day/night grey
+  pairs, mostly used once or twice), so #9 will shift some greys slightly. Screenshots make that checkable. They run
+  only with `-Pscreenshots`, in a CI step that cannot fail the build, and are attached to the release as
+  `screenshot-*.png` (every widget, night and day, plus Settings).
 - **Dropped: RDS weather.** Android has no public API for RDS data; vendor radio apps expose at most the station name
   and radio text; TMC is essentially gone in North America and paid or encrypted elsewhere; RDS does not carry weather
   forecasts. #5 (cached forecast) is the realistic offline improvement.

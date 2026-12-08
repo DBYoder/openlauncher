@@ -55,11 +55,29 @@ android {
     buildFeatures {
         compose = true
     }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true // Robolectric (screenshot tests) needs the app's resources
+            all { test ->
+                // Screenshot tests render the UI with Robolectric: slower, and only wanted when asked for
+                // (./gradlew :app:testDebugUnitTest -Pscreenshots). Without the flag they are skipped.
+                if (project.hasProperty("screenshots")) {
+                    test.filter.includeTestsMatching("*ScreenshotTest")
+                    test.systemProperty("roborazzi.test.record", "true")
+                    test.maxHeapSize = "2g"
+                } else {
+                    test.exclude("**/screenshots/**")
+                }
+            }
+        }
+    }
 }
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.09.00")
     implementation(composeBom)
+    testImplementation(composeBom)
 
     // Core
     implementation("androidx.core:core-ktx:1.15.0")
@@ -97,6 +115,13 @@ dependencies {
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 
-    // Unit tests (trip tracker)
+    // Unit tests (trip tracker, grid, settings)
     testImplementation("junit:junit:4.13.2")
+
+    // Screenshot tests (run with -Pscreenshots): Compose rendered on the JVM by Robolectric, saved by Roborazzi
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.81.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.81.0")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
