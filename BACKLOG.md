@@ -21,7 +21,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
 | 10 | Advanced Color Engine: per-role colour overrides in Settings (upstream roadmap) | Medium | M (after #9) | Visual | [x] |
 | 11 | Theming Engine: export / import themes as JSON (upstream roadmap) | Medium | M (after #9, #10) | Visual | [x] |
 | 12 | Configurable grid size (3x2 fixed today) for wide head units | Medium-high on 1920x720 screens | M | Several resolutions | [x] |
-| 13 | Split `LauncherViewModel` (radio, weather, apps) into repositories, incrementally | Low now, pays off over time | L | Smoke test | [ ] |
+| 13 | Split `LauncherViewModel` (radio, weather, apps) into repositories, incrementally | Low now, pays off over time | L | Smoke test | [x] |
 | - | Offline weather via FM RDS/TMC (upstream roadmap) | - | - | - | [-] |
 
 ## Notes
@@ -82,6 +82,11 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
   nothing about layout or shortcuts. Loading applies only the keys present, ignores bad values, and refuses files that
   are not themes or are from a newer version. Example:
   `{"format": "openlauncher-theme", "version": 1, "accent": "#FFFFB000", "nightRoles": {"divider": "#33FFB000"}}`.
+- **#13 Split the ViewModel:** the radio (MCU and MediaSession backends) moved to `RadioController` and the weather
+  fetch / cache / expiry loop to `WeatherController`; `LauncherViewModel` went from 606 to 357 lines and keeps the same
+  public members, so the screens did not change. The radio's text parsing and MCU tune frame are now a pure
+  `RadioText` object with tests. Settings, shortcuts, apps and navigation stay in the ViewModel: they are small and
+  share the settings flow.
 - **Dropped: RDS weather.** Android has no public API for RDS data; vendor radio apps expose at most the station name
   and radio text; TMC is essentially gone in North America and paid or encrypted elsewhere; RDS does not carry weather
   forecasts. #5 (cached forecast) is the realistic offline improvement.
