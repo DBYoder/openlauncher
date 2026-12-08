@@ -29,6 +29,12 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
 | 18 | Export the current trip as GPX | Medium | S | Export after a drive | [x] |
 | 19 | Full settings backup and restore | Medium: survives factory resets | S | Back up, reset, restore | [x] |
 | 20 | Lock editing while driving (10 km/h, unlocks 3 s after stopping) | Medium: safety | S | Drive | [x] |
+| 21 | Stable release to roll back to (promote / rollback workflow) | High: a safe fallback in the car | S | Run it once | [~] |
+| 22 | Emulator smoke test of every build in CI | High: catches R8 and start-up crashes | S | No | [~] |
+| 23 | Simulated drive (developer option) | Medium: test trip and lock parked | S | Try it in the driveway | [x] |
+| 24 | Measure trip reload; compact the log if slow | Low | XS | No | [x] |
+| 25 | CI actions on current major versions | Low: avoids deprecation breakage | XS | No | [x] |
+| 26 | Check upstream drift, offer fixes upstream | Medium | XS | No | [x] |
 | - | Offline weather via FM RDS/TMC (upstream roadmap) | - | - | - | [-] |
 
 ## Notes
@@ -100,13 +106,25 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
   white text on accent buttons, album-art overlays, the trip widget's LCD skin, the Vitals amber/red warning levels,
   the compass cardinal letters, the sidebar's translucent panel over the wallpaper, the full-grid warning and the green
   "granted" state in onboarding.
-- **#15–#20 (not on the upstream roadmap):** CI numbers builds `1000 + run` (`0.0.5-trip.<run> (<commit>)`). Crashes
+- **#15–#20 (not on the upstream roadmap):** CI names builds `0.0.5-trip.<run> (<commit>)` and numbers them by minutes since 2026-01-01, so a rebuilt older commit can still be installed over a newer one. Crashes
   are saved by an uncaught-exception handler (last five, readable and shareable in Settings). The release APK is
   shrunk and optimised by R8 but keeps names (`-dontobfuscate`) so crash traces stay readable; CI publishes it as
   `openlauncher-trip.apk` and keeps the debug APK as a fallback. GPX export writes one track segment per stretch of
   driving. Backups store every preference with its type and are checked by loading them inside the restore
   transaction; the wallpaper is not included. The driving lock (`DrivingLock`) needs a GPS fix, so it never locks
   without one and unlocks if fixes stop for 15 s; it can be switched off in Settings > Vehicle.
+- **#21 stable release:** the `trip-dashboard-stable` workflow (Actions > Run workflow, once it is on `main`) either
+  promotes the current `trip-dashboard-latest` build to the `trip-dashboard-stable` release, or rebuilds the stable
+  commit with a new version number so it installs over a broken newer build.
+- **#22 smoke test:** after each build an Android 13 emulator installs the release APK, goes through onboarding, Home,
+  Apps and Settings, checks the driving lock with fake GPS and updates to the debug APK. The result goes into the
+  release notes; a failure is flagged at the top.
+- **#23 simulated drive:** tap the version line in Settings 7 times; Developer > Simulated Drive plays a 9-minute drive
+  (town, red light, highway) through the speedometer, a running trip and the driving lock, with a banner to stop it.
+- **#24 trip reload:** a week-long trip (250,000 fixes, 15 MB) reloads in ~0.3 s on a desktop JVM after a faster
+  parser, ~1-2 s on a head unit. It now loads off the main thread with the trip buttons disabled meanwhile, so no
+  compaction. `ReplayCostTest` guards it.
+- **#26 upstream:** as of 2026-12-08 `dw2lam/openlauncher` has not moved since the fork, so nothing to merge.
 - **Dropped: RDS weather.** Android has no public API for RDS data; vendor radio apps expose at most the station name
   and radio text; TMC is essentially gone in North America and paid or encrypted elsewhere; RDS does not carry weather
   forecasts. #5 (cached forecast) is the realistic offline improvement.
