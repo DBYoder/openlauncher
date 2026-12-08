@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
@@ -166,6 +167,36 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.USE_CUSTOM_BG_COLOR] = s.useCustomBackgroundColor
             prefs[Keys.NIGHT_COLORS]       = ColorOverrides.encode(s.nightColors)
             prefs[Keys.DAY_COLORS]         = ColorOverrides.encode(s.dayColors)
+    }
+
+    /** Every stored setting as a backup file (see [SettingsBackup]). */
+    suspend fun exportBackup(appVersion: String): String {
+        val values = context.dataStore.data.first().asMap().mapKeys { it.key.name }
+        return SettingsBackup.encode(values, System.currentTimeMillis(), appVersion)
+    }
+
+    /**
+     * Replaces all settings with a backup's, keeping the current wallpaper. The result is loaded inside the same
+     * transaction; if a value has the wrong type for this version, that throws and nothing is changed.
+     */
+    suspend fun restoreBackup(values: Map<String, Any>) {
+        context.dataStore.edit { prefs ->
+            val wallpaper = prefs[Keys.WALLPAPER_URI]
+            prefs.clear()
+            for ((k, v) in values) when (v) {
+                is Boolean -> prefs[booleanPreferencesKey(k)] = v
+                is Int -> prefs[intPreferencesKey(k)] = v
+                is Long -> prefs[longPreferencesKey(k)] = v
+                is Float -> prefs[floatPreferencesKey(k)] = v
+                is Double -> prefs[doublePreferencesKey(k)] = v
+                is String -> prefs[stringPreferencesKey(k)] = v
+                is Set<*> -> prefs[stringSetPreferencesKey(k)] = v.filterIsInstance<String>().toSet()
+            }
+            wallpaper?.let { prefs[Keys.WALLPAPER_URI] = it }
+            try { readSettings(prefs) } catch (e: Exception) {
+                throw IllegalArgumentException("The backup doesn't match this version of the launcher", e)
+            }
+        }
     }
 
     suspend fun resetToDefaults() {

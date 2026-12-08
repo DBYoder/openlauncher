@@ -39,6 +39,8 @@ import com.openlauncher.app.data.GridSize
 import com.openlauncher.app.data.withGridSize
 import com.openlauncher.app.data.ColorRole
 import com.openlauncher.app.data.ThemeJson
+import com.openlauncher.app.data.SettingsBackup
+import com.openlauncher.app.data.SettingsRepository
 import com.openlauncher.app.util.appVersionName
 import com.openlauncher.app.util.CrashLog
 import com.openlauncher.app.OpenLauncherApp
@@ -93,6 +95,42 @@ fun SettingsScreen(
                 runCatching { context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(gpx.toByteArray()) } }.isSuccess
             }
             Toast.makeText(context, if (ok) "Trip saved" else "Couldn't save the trip", Toast.LENGTH_SHORT).show()
+        }
+    }
+    val settingsRepo = remember { SettingsRepository(context) }
+    var pendingRestore by remember { mutableStateOf<Map<String, Any>?>(null) }
+    val backupExporter = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val json = settingsRepo.exportBackup(context.appVersionName())
+                    context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(json.toByteArray()) }
+                }.isSuccess
+            }
+            Toast.makeText(context, if (ok) "Settings backed up" else "Couldn't save the backup", Toast.LENGTH_SHORT).show()
+        }
+    }
+    val backupImporter = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)!!.use { input ->
+                        val bytes = input.readNBytesCompat(2 * 1024 * 1024 + 1)
+                        if (bytes.size > 2 * 1024 * 1024) null else SettingsBackup.decode(bytes.decodeToString())
+                    }
+                }.getOrNull()
+            }
+            when (result) {
+                is SettingsBackup.Result.Loaded -> pendingRestore = result.values
+                is SettingsBackup.Result.Rejected -> Toast.makeText(context, result.reason, Toast.LENGTH_SHORT).show()
+                null -> Toast.makeText(context, "Couldn't read that file", Toast.LENGTH_SHORT).show()
+            }
         }
     }
     val themeExporter = rememberLauncherForActivityResult(
@@ -951,6 +989,25 @@ fun SettingsScreen(
                 onClick  = { showCrashLog = true }
             )
             SettingsDivider()
+            SettingsButton(
+                label    = "Back Up Settings",
+                sublabel = "Save layout, widgets, shortcuts, soundboard and look to a file",
+                icon     = Icons.Default.Save,
+                accent   = accent,
+                onClick  = {
+                    val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                    backupExporter.launch("openlauncher-backup-$day.json")
+                }
+            )
+            SettingsDivider()
+            SettingsButton(
+                label    = "Restore Settings",
+                sublabel = "Replace all settings with a backup (the wallpaper stays)",
+                icon     = Icons.Default.Restore,
+                accent   = accent,
+                onClick  = { backupImporter.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+            )
+            SettingsDivider()
             Spacer(Modifier.height(8.dp))
             Button(
                 onClick  = { showResetDialog = true },
@@ -1037,6 +1094,22 @@ fun SettingsScreen(
             initialColor    = Color(settings.fontColor),
             onColorSelected = { c -> onUpdate { copy(fontColor = c.toArgb()) } },
             onDismiss       = { showFontColorPicker = false }
+        )
+    }
+
+    pendingRestore?.let { values ->
+        ConfirmDialog(
+            title        = "Restore Settings",
+            message      = "Replace all current settings with the ${values.size} saved in this backup? Your wallpaper stays as it is.",
+            confirmLabel = "Restore",
+            onConfirm    = {
+                pendingRestore = null
+                scope.launch {
+                    val error = runCatching { settingsRepo.restoreBackup(values) }.exceptionOrNull()
+                    Toast.makeText(context, error?.message ?: "Settings restored", Toast.LENGTH_LONG).show()
+                }
+            },
+            onDismiss    = { pendingRestore = null }
         )
     }
 
