@@ -12,7 +12,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
 | 2 | Unit tests for the widget grid (move, resize, add, shrink-to-fit) | Medium: guards the logic v0.0.5 had to fix, and the refactor in #3 | S | No | [x] |
 | 3 | One widget registry (`WidgetType`) instead of IDs repeated in ~8 places and 9 `showX` flags | High: adding or changing a widget touches one place | M | Add / remove / move widgets | [x] |
 | 4 | Null-safe loading of saved JSON settings (Gson skips Kotlin defaults) | Medium: removes a crash class when fields are added later | S | No | [x] |
-| 5 | Cache the last weather forecast and show its age when offline | Medium: matches the offline-first goal | S | Airplane mode | [ ] |
+| 5 | Cache the last weather forecast and show its age when offline | Medium: matches the offline-first goal | S | Airplane mode | [x] |
 | 6 | Trip widget: ask for the notification permission on Android 13+ when a trip starts | Medium: the "recording" notification is otherwise hidden | S | Yes | [ ] |
 | 7 | Update the Compose BOM (2024.09) and related libraries | Low-medium: fixes and performance | S | Smoke test | [ ] |
 | 8 | One shared location source (trip service feeds speedometer, compass, trip widget) | Medium: one GPS listener, consistent speed readouts | M | Drive | [ ] |
@@ -41,6 +41,9 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
   explicit nulls and unknown enum names (a null shortcut icon crashed the sidebar; a null sound-pad URI crashed the
   soundboard). Widget entries are clamped to the grid, and `WidgetGrid.repair` moves apart widgets that an older
   version saved on top of each other.
+- **#5 weather cache:** the last reading is saved (`data/WeatherCache.kt`) and shown after a reboot without a
+  connection, with "50 MIN AGO" / "3 H AGO" once it is 45 minutes old. It is dropped after 6 hours or 100 km. A failed
+  fetch now retries after 2 minutes instead of waiting the full 30, so a short hotspot session is enough.
 - **Dropped: RDS weather.** Android has no public API for RDS data; vendor radio apps expose at most the station name
   and radio text; TMC is essentially gone in North America and paid or encrypted elsewhere; RDS does not carry weather
   forecasts. #5 (cached forecast) is the realistic offline improvement.

@@ -13,6 +13,7 @@ import android.provider.Settings as AndroidSettings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.openlauncher.app.data.AppSettings
+import com.openlauncher.app.data.CachedWeather
 import com.openlauncher.app.data.DayNightMode
 import com.openlauncher.app.data.DefaultShortcutIcon
 import com.openlauncher.app.data.SettingsRepository
@@ -266,7 +267,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun skipPrev() { nowPlaying.value?.controller?.transportControls?.skipToPrevious() }
 
     // ── Weather ───────────────────────────────────────────────────────────────
-    private val _weather = MutableStateFlow<WeatherState?>(null)
+    // The last reading is kept on disk: a head unit is offline most of the time, so after a reboot the widget shows
+    // the saved reading (with its age) until a connection brings a new one. See CachedWeather for when it expires.
+    private val weatherPrefs = application.getSharedPreferences("weather_cache", Context.MODE_PRIVATE)
+    private var cachedWeather: CachedWeather? = CachedWeather.decode(weatherPrefs.getString("last", null))
+
+    private val _weather = MutableStateFlow<WeatherState?>(
+        cachedWeather?.takeIf { it.usable(System.currentTimeMillis(), null, null) }?.state
+    )
     val weather: StateFlow<WeatherState?> = _weather
 
     private val _weatherError = MutableStateFlow<String?>(null)
@@ -274,27 +282,46 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private var weatherJob: Job? = null
 
-    fun fetchWeather(lat: Double, lon: Double, metric: Boolean) {
-        weatherJob?.cancel()
-        weatherJob = viewModelScope.launch {
-            try {
-                // Always request celsius — the state stores celsius and the widget
-                // converts for display, so requesting fahrenheit just round-tripped
-                // the value through two lossy conversions
-                val resp = WeatherApi.service.getForecast(lat, lon, temperatureUnit = "celsius")
-                resp.currentWeather?.let { cw ->
-                    _weather.value = WeatherState(
-                        temperatureCelsius = cw.temperature,
-                        weatherCode       = cw.weathercode,
-                        windspeedKmh      = cw.windspeed,
-                        isDay             = cw.isDay == 1
-                    )
-                }
-                _weatherError.value = null
-            } catch (e: Exception) {
-                _weatherError.value = e.message
+    /** Fetches current weather; returns true on success. */
+    private suspend fun fetchWeatherNow(lat: Double, lon: Double): Boolean = try {
+        // Always request celsius — the state stores celsius and the widget
+        // converts for display, so requesting fahrenheit just round-tripped
+        // the value through two lossy conversions
+        val resp = WeatherApi.service.getForecast(lat, lon, temperatureUnit = "celsius")
+        val cw = resp.currentWeather
+        if (cw != null) {
+            val state = WeatherState(
+                temperatureCelsius = cw.temperature,
+                weatherCode       = cw.weathercode,
+                windspeedKmh      = cw.windspeed,
+                isDay             = cw.isDay == 1,
+                fetchedAtMs       = System.currentTimeMillis()
+            )
+            _weather.value = state
+            CachedWeather(state, lat, lon).also {
+                cachedWeather = it
+                weatherPrefs.edit().putString("last", it.encode()).apply()
             }
         }
+        _weatherError.value = null
+        cw != null
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        _weatherError.value = e.message
+        false
+    }
+
+    fun fetchWeather(lat: Double, lon: Double, @Suppress("UNUSED_PARAMETER") metric: Boolean) {
+        weatherJob?.cancel()
+        weatherJob = viewModelScope.launch { fetchWeatherNow(lat, lon) }
+    }
+
+    /** Hides the saved reading once it is too old or the car is too far from where it was taken. */
+    private fun expireWeather(lat: Double?, lon: Double?) {
+        val cached = cachedWeather ?: return
+        if (_weather.value != null && _weather.value == cached.state && !cached.usable(System.currentTimeMillis(), lat, lon))
+            _weather.value = null
     }
 
     // ── Location & Compass ────────────────────────────────────────────────────
@@ -555,18 +582,25 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (hasSzchoicewayMcu) startHardwareRadioObserver()
         // Fetch weather on first location fix, then every 30 minutes.
         // The minute ticker covers the parked case where no location updates arrive.
+        // A failed fetch (usually: no connection) retries after 2 minutes, so a short hotspot session is not missed.
         viewModelScope.launch {
-            var lastFetchMs = 0L
+            var nextFetchMs = 0L
             merge(
                 locationMgr.location.filterNotNull(),
                 minuteTicker.mapNotNull { locationMgr.location.value }
             ).collect { loc ->
+                expireWeather(loc.latitude, loc.longitude)
                 val now = System.currentTimeMillis()
-                if (now - lastFetchMs >= 30 * 60 * 1_000L) {
-                    lastFetchMs = now
-                    fetchWeather(loc.latitude, loc.longitude, settings.value.unitSystem.name == "METRIC")
+                if (now >= nextFetchMs && weatherJob?.isActive != true) {
+                    nextFetchMs = now + 2 * 60 * 1_000L
+                    weatherJob = launch {
+                        if (fetchWeatherNow(loc.latitude, loc.longitude))
+                            nextFetchMs = System.currentTimeMillis() + 30 * 60 * 1_000L
+                    }
                 }
             }
         }
+        // Without a fix the reading still has to age out
+        viewModelScope.launch { minuteTicker.collect { if (locationMgr.location.value == null) expireWeather(null, null) } }
     }
 }
