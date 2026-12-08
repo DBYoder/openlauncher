@@ -39,6 +39,9 @@ import com.openlauncher.app.data.computeWidgetMove
 import com.openlauncher.app.data.GRID_COLS
 import com.openlauncher.app.data.GRID_ROWS
 import com.openlauncher.app.data.WidgetConfig
+import com.openlauncher.app.data.WidgetGrid
+import com.openlauncher.app.data.WidgetType
+import com.openlauncher.app.data.activeWidgetIds
 import com.openlauncher.app.model.NowPlayingState
 import com.openlauncher.app.model.WeatherState
 import com.openlauncher.app.ui.theme.LocalDayMode
@@ -48,49 +51,17 @@ import com.openlauncher.app.util.LocationData
 
 private val WIDGET_RADIUS = RoundedCornerShape(0.dp)
 
-private data class WidgetTypeInfo(
-    val id: String,
-    val label: String,
-    val icon: ImageVector,
-    val description: String
-)
-
-private val ALL_WIDGET_TYPES = listOf(
-    WidgetTypeInfo("CLOCK",       "CLOCK",       Icons.Default.AccessTime,  "Time & date"),
-    WidgetTypeInfo("WEATHER",     "WEATHER",     Icons.Default.Cloud,       "Current conditions"),
-    WidgetTypeInfo("NOW_PLAYING", "NOW PLAYING", Icons.Default.MusicNote,   "Media controls"),
-    WidgetTypeInfo("TELEMETRY",   "COMPASS",     Icons.Default.Explore,     "Speed & heading"),
-    WidgetTypeInfo("ALTIMETER",   "ALTIMETER",   Icons.Default.FlightTakeoff, "Roll, pitch & altitude"),
-    WidgetTypeInfo("SPEEDOMETER", "SPEED",       Icons.Default.Speed,         "GPS speed"),
-    WidgetTypeInfo("VITALS",      "VITALS",      Icons.Default.Dns,           "Head Unit Health / Vitals"),
-    WidgetTypeInfo("TRIP_TRACKER", "TRIP TRACKER", Icons.Default.Map,          "Trip logs & stats"),
-    WidgetTypeInfo("SOUNDBOARD",  "SOUNDBOARD",  Icons.Default.Piano,         "Custom sound pads")
-)
-
-private fun canAddWidget(settings: com.openlauncher.app.data.AppSettings): Boolean {
-    val visibleIds = buildSet {
-        if (settings.showClock) add("CLOCK")
-        if (settings.showWeather) add("WEATHER")
-        if (settings.showNowPlaying) add("NOW_PLAYING")
-        if (settings.showTelemetry) add("TELEMETRY")
-        if (settings.showAltimeter) add("ALTIMETER")
-        if (settings.showSpeedometer) add("SPEEDOMETER")
-        if (settings.showVitals) add("VITALS")
-        if (settings.showTripTracker) add("TRIP_TRACKER")
-        if (settings.showSoundboard) add("SOUNDBOARD")
-    }
-    val activeWidgets = settings.widgetLayout.filter { it.enabled && it.id in visibleIds }
-    val occupied = buildSet<Pair<Int, Int>> {
-        activeWidgets.forEach { w ->
-            for (dx in 0 until w.spanX) for (dy in 0 until w.spanY) add(w.gridX + dx to w.gridY + dy)
-        }
-    }
-    val hasFreeCell = (0 until com.openlauncher.app.data.GRID_ROWS).any { r ->
-        (0 until com.openlauncher.app.data.GRID_COLS).any { c -> (c to r) !in occupied }
-    }
-    // Also true if any active widget spans >1 cell and can be shrunk to make room
-    val hasShrinkable = activeWidgets.any { it.spanX * it.spanY > 1 }
-    return hasFreeCell || hasShrinkable
+/** Library icon for each widget. Exhaustive on purpose: a new WidgetType will not compile without one. */
+private fun WidgetType.icon(): ImageVector = when (this) {
+    WidgetType.CLOCK        -> Icons.Default.AccessTime
+    WidgetType.WEATHER      -> Icons.Default.Cloud
+    WidgetType.NOW_PLAYING  -> Icons.Default.MusicNote
+    WidgetType.TELEMETRY    -> Icons.Default.Explore
+    WidgetType.ALTIMETER    -> Icons.Default.FlightTakeoff
+    WidgetType.SPEEDOMETER  -> Icons.Default.Speed
+    WidgetType.VITALS       -> Icons.Default.Dns
+    WidgetType.TRIP_TRACKER -> Icons.Default.Map
+    WidgetType.SOUNDBOARD   -> Icons.Default.Piano
 }
 
 @Composable
@@ -233,20 +204,10 @@ fun HomeScreen(
             // (LauncherViewModel.moveWidgetConfig) computes against settings flags
             // only, so dropping it here would make the drop ghost and the committed
             // layout disagree. With no data the cell renders fully transparent.
-            val visibleIds = buildSet {
-                if (settings.showClock) add("CLOCK")
-                if (settings.showWeather) add("WEATHER")
-                if (settings.showNowPlaying) add("NOW_PLAYING")
-                if (settings.showTelemetry) add("TELEMETRY")
-                if (settings.showAltimeter) add("ALTIMETER")
-                if (settings.showSpeedometer) add("SPEEDOMETER")
-                if (settings.showVitals) add("VITALS")
-                if (settings.showTripTracker) add("TRIP_TRACKER")
-                if (settings.showSoundboard) add("SOUNDBOARD")
-            }
+            val visibleIds = settings.activeWidgetIds()
 
             // Keep only visible widgets exactly as configured in settings, allowing explicit resizing to dictate layout
-            val visible = settings.widgetLayout.filter { it.enabled && it.id in visibleIds }
+            val visible = WidgetGrid.visible(settings.widgetLayout, visibleIds)
             val rendered = visible
 
             // ── Drag state ───────────────────────────────────────────────────
@@ -309,17 +270,8 @@ fun HomeScreen(
                 val width  = cellW * w.spanX + gap * (w.spanX - 1)
                 val height = cellH * w.spanY + gap * (w.spanY - 1)
 
-                val label = when (w.id) {
-                    "CLOCK"       -> clockTimeLabel(Calendar.getInstance())
-                    "WEATHER"     -> "WEATHER"
-                    "NOW_PLAYING" -> "NOW PLAYING"
-                    "TELEMETRY"   -> "COMPASS"
-                    "ALTIMETER"   -> "ALTIMETER"
-                    "SPEEDOMETER" -> "SPEED"
-                    "TRIP_TRACKER" -> "TRIP"
-                    "SOUNDBOARD"  -> "SOUND"
-                    else          -> w.id
-                }
+                val type  = WidgetType.fromId(w.id)
+                val label = if (type == WidgetType.CLOCK) clockTimeLabel(Calendar.getInstance()) else type?.shortLabel ?: w.id
 
                 // Original (pre-auto-expand) spanX needed for drag boundary clamping
                 val origSpanX  = visible.find { it.id == w.id }?.spanX ?: 1
@@ -393,21 +345,21 @@ fun HomeScreen(
                             } else Modifier
                         )
                 ) {
-                    when (w.id) {
-                        "CLOCK" -> ClockWidget(
+                    when (type) {
+                        WidgetType.CLOCK -> ClockWidget(
                             style      = settings.clockStyle,
                             accent     = accent,
                             isDayMode  = isDayMode,
                             modifier   = Modifier.fillMaxSize()
                         )
-                        "WEATHER" -> WeatherWidget(
+                        WidgetType.WEATHER -> WeatherWidget(
                             state      = weather,
                             accent     = accent,
                             metric     = settings.unitSystem.name == "METRIC",
                             isDayMode  = isDayMode,
                             modifier   = Modifier.fillMaxSize()
                         )
-                        "NOW_PLAYING" -> NowPlayingWidget(
+                        WidgetType.NOW_PLAYING -> NowPlayingWidget(
                             state               = nowPlaying,
                             accent              = accent,
                             carPlayPackage      = settings.carPlayPackage,
@@ -431,21 +383,21 @@ fun HomeScreen(
                             onRadioTune           = onRadioTune,
                             onAssignRadio         = onAssignRadio
                         )
-                        "TELEMETRY" -> TelemetryWidget(
+                        WidgetType.TELEMETRY -> TelemetryWidget(
                             location  = location,
                             bearing   = (bearing + settings.compassOffset + 360f) % 360f,
                             accent    = accent,
                             isDayMode = isDayMode,
                             modifier  = Modifier.fillMaxSize()
                         )
-                        "ALTIMETER" -> AltimeterWidget(
+                        WidgetType.ALTIMETER -> AltimeterWidget(
                             location  = location,
                             isMetric  = settings.unitSystem == com.openlauncher.app.data.UnitSystem.METRIC,
                             accent    = accent,
                             isDayMode = isDayMode,
                             modifier  = Modifier.fillMaxSize()
                         )
-                        "SPEEDOMETER" -> SpeedometerWidget(
+                        WidgetType.SPEEDOMETER -> SpeedometerWidget(
                             location  = location,
                             isMetric  = settings.unitSystem == com.openlauncher.app.data.UnitSystem.METRIC,
                             accent    = accent,
@@ -453,20 +405,20 @@ fun HomeScreen(
                             digitalOnly = settings.speedometerDigitalOnly,
                             modifier  = Modifier.fillMaxSize()
                         )
-                        "VITALS" -> VitalsWidget(
+                        WidgetType.VITALS -> VitalsWidget(
                             accent    = accent,
                             isDayMode = isDayMode,
                             asBars    = settings.vitalsAsBars,
                             modifier  = Modifier.fillMaxSize()
                         )
-                        "TRIP_TRACKER" -> TripTrackerWidget(
+                        WidgetType.TRIP_TRACKER -> TripTrackerWidget(
                             location  = location,
                             isMetric  = settings.unitSystem == com.openlauncher.app.data.UnitSystem.METRIC,
                             accent    = accent,
                             isDayMode = isDayMode,
                             modifier  = Modifier.fillMaxSize()
                         )
-                        "SOUNDBOARD" -> SoundboardWidget(
+                        WidgetType.SOUNDBOARD -> SoundboardWidget(
                             pads      = settings.soundboardPads,
                             accent    = accent,
                             isDayMode = isDayMode,
@@ -474,6 +426,7 @@ fun HomeScreen(
                             onUpdatePad = onUpdateSoundPad,
                             modifier  = Modifier.fillMaxSize()
                         )
+                        null -> {} // unreachable: ids this version does not know are never in the visible set
                     }
 
                     // Label — hide when album art fills the widget background
@@ -829,18 +782,8 @@ private fun WidgetLibraryDialog(
     val titleColor  = if (isDayMode) Color(0xFF495057) else Color(0xFF555555)
     val closeColor  = if (isDayMode) Color(0xFF495057) else Color(0xFF444444)
 
-    val activeIds = buildSet {
-        if (settings.showClock) add("CLOCK")
-        if (settings.showWeather) add("WEATHER")
-        if (settings.showNowPlaying) add("NOW_PLAYING")
-        if (settings.showTelemetry) add("TELEMETRY")
-        if (settings.showAltimeter) add("ALTIMETER")
-        if (settings.showSpeedometer) add("SPEEDOMETER")
-        if (settings.showVitals) add("VITALS")
-        if (settings.showTripTracker) add("TRIP_TRACKER")
-        if (settings.showSoundboard) add("SOUNDBOARD")
-    }
-    val canAdd = canAddWidget(settings)
+    val activeIds = settings.activeWidgetIds()
+    val canAdd = WidgetGrid.canAdd(settings.widgetLayout, activeIds)
 
     Dialog(onDismissRequest = onDismiss) {
         Column(
@@ -873,7 +816,7 @@ private fun WidgetLibraryDialog(
                 verticalArrangement   = Arrangement.spacedBy(6.dp),
                 modifier              = Modifier.fillMaxWidth()
             ) {
-                items(ALL_WIDGET_TYPES) { info ->
+                items(WidgetType.entries) { info ->
                     val isActive = info.id in activeIds
                     WidgetLibraryCard(
                         info     = info,
@@ -903,7 +846,7 @@ private fun WidgetLibraryDialog(
 
 @Composable
 private fun WidgetLibraryCard(
-    info: WidgetTypeInfo,
+    info: WidgetType,
     isActive: Boolean,
     canAdd: Boolean,
     accent: Color,
@@ -928,10 +871,10 @@ private fun WidgetLibraryCard(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Icon(info.icon, null, tint = iconTint, modifier = Modifier.size(18.dp))
+        Icon(info.icon(), null, tint = iconTint, modifier = Modifier.size(18.dp))
         Spacer(Modifier.height(5.dp))
         Text(
-            text          = info.label,
+            text          = info.title,
             color         = labelColor,
             fontSize      = 7.sp,
             letterSpacing = 1.sp,

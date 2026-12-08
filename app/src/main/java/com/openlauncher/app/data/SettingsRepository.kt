@@ -29,12 +29,6 @@ class SettingsRepository(private val context: Context) {
         val CLOCK_STYLE        = stringPreferencesKey("clock_style")
         val UNIT_SYSTEM        = stringPreferencesKey("unit_system")
         val APP_FONT           = stringPreferencesKey("app_font")
-        val SHOW_WEATHER       = booleanPreferencesKey("show_weather")
-        val SHOW_CLOCK         = booleanPreferencesKey("show_clock")
-        val SHOW_TELEMETRY     = booleanPreferencesKey("show_telemetry")
-        val SHOW_NOW_PLAYING   = booleanPreferencesKey("show_now_playing")
-        val SHOW_ALTIMETER     = booleanPreferencesKey("show_altimeter")
-        val SHOW_SPEEDOMETER   = booleanPreferencesKey("show_speedometer")
         val SHORTCUTS_JSON     = stringPreferencesKey("shortcuts_json")
         val WIDGET_LAYOUT_JSON = stringPreferencesKey("widget_layout_json")
         val CAR_PLAY_PACKAGE      = stringPreferencesKey("car_play_package")
@@ -50,10 +44,7 @@ class SettingsRepository(private val context: Context) {
         val PIP_APP_PACKAGE       = stringPreferencesKey("pip_app_package")
         val RADIO_PACKAGE         = stringPreferencesKey("radio_package")
         val ONBOARDING_COMPLETED  = booleanPreferencesKey("onboarding_completed")
-        val SHOW_VITALS           = booleanPreferencesKey("show_vitals")
-        val SHOW_TRIP_TRACKER     = booleanPreferencesKey("show_trip_tracker")
         val COMPASS_OFFSET        = floatPreferencesKey("compass_offset")
-        val SHOW_SOUNDBOARD       = booleanPreferencesKey("show_soundboard")
         val SOUNDBOARD_PADS_JSON  = stringPreferencesKey("soundboard_pads_json")
         val VITALS_AS_BARS        = booleanPreferencesKey("vitals_as_bars")
         val SPEEDOMETER_DIGITAL_ONLY = booleanPreferencesKey("speedometer_digital_only")
@@ -101,12 +92,9 @@ class SettingsRepository(private val context: Context) {
                 clockStyle     = prefs[Keys.CLOCK_STYLE]?.let { runCatching { ClockStyle.valueOf(it) }.getOrNull() } ?: defaults.clockStyle,
                 unitSystem     = prefs[Keys.UNIT_SYSTEM]?.let { runCatching { UnitSystem.valueOf(it) }.getOrNull() } ?: defaults.unitSystem,
                 appFont        = prefs[Keys.APP_FONT]?.let { runCatching { AppFont.valueOf(it) }.getOrNull() } ?: defaults.appFont,
-                showWeather    = prefs[Keys.SHOW_WEATHER]     ?: defaults.showWeather,
-                showClock      = prefs[Keys.SHOW_CLOCK]       ?: defaults.showClock,
-                showTelemetry  = prefs[Keys.SHOW_TELEMETRY]   ?: defaults.showTelemetry,
-                showNowPlaying = prefs[Keys.SHOW_NOW_PLAYING] ?: defaults.showNowPlaying,
-                showAltimeter   = prefs[Keys.SHOW_ALTIMETER]   ?: defaults.showAltimeter,
-                showSpeedometer = prefs[Keys.SHOW_SPEEDOMETER] ?: defaults.showSpeedometer,
+                visibleWidgets = WidgetType.entries.filterTo(mutableSetOf()) { t ->
+                    prefs[booleanPreferencesKey(t.storageKey)] ?: t.defaultVisible
+                },
                 shortcuts      = shortcuts,
                 widgetLayout   = widgets,
                 carPlayPackage      = prefs[Keys.CAR_PLAY_PACKAGE]      ?: defaults.carPlayPackage,
@@ -122,10 +110,7 @@ class SettingsRepository(private val context: Context) {
                 pipAppPackage    = prefs[Keys.PIP_APP_PACKAGE]  ?: defaults.pipAppPackage,
                 radioPackage     = prefs[Keys.RADIO_PACKAGE]    ?: defaults.radioPackage,
                 onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: defaults.onboardingCompleted,
-                showVitals       = prefs[Keys.SHOW_VITALS]      ?: defaults.showVitals,
-                showTripTracker  = prefs[Keys.SHOW_TRIP_TRACKER] ?: defaults.showTripTracker,
                 compassOffset    = prefs[Keys.COMPASS_OFFSET]    ?: defaults.compassOffset,
-                showSoundboard   = prefs[Keys.SHOW_SOUNDBOARD]   ?: defaults.showSoundboard,
                 soundboardPads   = prefs[Keys.SOUNDBOARD_PADS_JSON]?.let {
                     runCatching {
                         gson.fromJson<List<SoundPadConfig>>(it, object : com.google.gson.reflect.TypeToken<List<SoundPadConfig>>() {}.type)
@@ -162,12 +147,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.CLOCK_STYLE]        = s.clockStyle.name
             prefs[Keys.UNIT_SYSTEM]        = s.unitSystem.name
             prefs[Keys.APP_FONT]           = s.appFont.name
-            prefs[Keys.SHOW_WEATHER]       = s.showWeather
-            prefs[Keys.SHOW_CLOCK]         = s.showClock
-            prefs[Keys.SHOW_TELEMETRY]     = s.showTelemetry
-            prefs[Keys.SHOW_NOW_PLAYING]   = s.showNowPlaying
-            prefs[Keys.SHOW_ALTIMETER]     = s.showAltimeter
-            prefs[Keys.SHOW_SPEEDOMETER]   = s.showSpeedometer
+            WidgetType.entries.forEach { t -> prefs[booleanPreferencesKey(t.storageKey)] = t in s.visibleWidgets }
             prefs[Keys.SHORTCUTS_JSON]     = gson.toJson(s.shortcuts)
             prefs[Keys.WIDGET_LAYOUT_JSON] = gson.toJson(s.widgetLayout)
             prefs[Keys.CAR_PLAY_PACKAGE]      = s.carPlayPackage
@@ -182,10 +162,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.PIP_APP_PACKAGE]    = s.pipAppPackage
             prefs[Keys.RADIO_PACKAGE]      = s.radioPackage
             prefs[Keys.ONBOARDING_COMPLETED] = s.onboardingCompleted
-            prefs[Keys.SHOW_VITALS]        = s.showVitals
-            prefs[Keys.SHOW_TRIP_TRACKER]  = s.showTripTracker
             prefs[Keys.COMPASS_OFFSET]     = s.compassOffset
-            prefs[Keys.SHOW_SOUNDBOARD]    = s.showSoundboard
             prefs[Keys.SOUNDBOARD_PADS_JSON] = gson.toJson(s.soundboardPads)
             prefs[Keys.VITALS_AS_BARS]     = s.vitalsAsBars
             prefs[Keys.SPEEDOMETER_DIGITAL_ONLY] = s.speedometerDigitalOnly

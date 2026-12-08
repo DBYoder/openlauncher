@@ -9,8 +9,8 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
 | # | Item | Value | Effort | Device test needed | Status |
 |---|------|-------|--------|--------------------|--------|
 | 1 | Fixed signing key for sideloaded CI builds | High: updates install over each other, settings and trips survive | XS | Install twice | [x] |
-| 2 | Unit tests for the widget grid (move, resize, add, shrink-to-fit) | Medium: guards the logic v0.0.5 had to fix, and the refactor in #3 | S | No | [ ] |
-| 3 | One widget registry (`WidgetType`) instead of IDs repeated in ~8 places and 9 `showX` flags | High: adding or changing a widget touches one place | M | Add / remove / move widgets | [ ] |
+| 2 | Unit tests for the widget grid (move, resize, add, shrink-to-fit) | Medium: guards the logic v0.0.5 had to fix, and the refactor in #3 | S | No | [x] |
+| 3 | One widget registry (`WidgetType`) instead of IDs repeated in ~8 places and 9 `showX` flags | High: adding or changing a widget touches one place | M | Add / remove / move widgets | [x] |
 | 4 | Null-safe loading of saved JSON settings (Gson skips Kotlin defaults) | Medium: removes a crash class when fields are added later | S | No | [ ] |
 | 5 | Cache the last weather forecast and show its age when offline | Medium: matches the offline-first goal | S | Airplane mode | [ ] |
 | 6 | Trip widget: ask for the notification permission on Android 13+ when a trip starts | Medium: the "recording" notification is otherwise hidden | S | Yes | [ ] |
@@ -28,6 +28,15 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
 - **#1 signing:** CI reads the key from the `SIDELOAD_KEYSTORE_B64` repository secret; it is never committed (the
   repository's `.gitignore` forbids keys). Without the secret the build still works, and the release notes warn that
   the APK will not install over an earlier one. Each release's notes print the signing certificate's SHA-256.
+- **#2 found two overlap bugs** in the existing grid code, now fixed and covered by tests: dragging a widget onto a
+  multi-cell neighbour in a full grid (e.g. Clock onto Now Playing's row in the default layout) left the pushed widget
+  where it was, on top of the dragged one; and enlarging a widget with no room left for its neighbours drew it over
+  them. A pushed widget that no longer fits now shrinks to one cell; if even that is impossible the move or resize is
+  refused. A seeded random test applies 15,000 add / hide / move / resize steps and checks for overlaps after each.
+- **#3 registry:** `WidgetType` (in `data/WidgetGrid.kt`) lists every widget once. Visibility is one
+  `Set<WidgetType>` in `AppSettings`, still saved under the old `show_*` keys, so no migration is needed and settings
+  carry over in both directions. Adding a widget: a `WidgetType` entry, then the compiler asks for its library icon
+  and its composable in `HomeScreen.kt`.
 - **Dropped: RDS weather.** Android has no public API for RDS data; vendor radio apps expose at most the station name
   and radio text; TMC is essentially gone in North America and paid or encrypted elsewhere; RDS does not carry weather
   forecasts. #5 (cached forecast) is the realistic offline improvement.
