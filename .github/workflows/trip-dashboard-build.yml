@@ -163,7 +163,7 @@ jobs:
           # Only touch the notes if they still describe this commit (a newer push may have replaced the build)
           if ! printf '%s' "$body" | grep -q "<!-- commit: $GITHUB_SHA -->"; then echo "Release has moved on; leaving it"; exit 0; fi
           if [ "$OUTCOME" = "success" ]; then
-            printf '%s\n\nEmulator smoke test (Android 13): passed. Installed, onboarding, Home, Apps, Settings, driving lock, update to the debug APK.\n' "$body" > notes.md
+            printf '%s\n\nEmulator smoke test (Android 13): passed. Installed, onboarding, Home, Apps, Settings, simulated drive and driving lock, update to the debug APK.\n' "$body" > notes.md
           else
             printf '**Emulator smoke test (Android 13): %s.** Do not install this build; the smoke-test-screens artifact of the workflow run shows where it stopped.\n\n%s\n' "$OUTCOME" "$body" > notes.md
           fi

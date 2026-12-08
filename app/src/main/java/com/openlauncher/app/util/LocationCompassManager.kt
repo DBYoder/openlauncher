@@ -73,7 +73,11 @@ class LocationCompassManager(context: Context) {
     @Volatile var simulating = false
         set(value) {
             field = value
-            if (!value) { fixSelection.reset(); lastLocationForBearing = null }
+            if (!value) {
+                fixSelection.reset(); lastLocationForBearing = null
+                // Don't leave the speedometer (and driving lock) on the last simulated speed until real GPS reports
+                _location.value = _location.value?.copy(speedMps = 0f)
+            }
         }
 
     /** A fix from [com.openlauncher.app.trip.SimulatedDrive], which always heads west. */

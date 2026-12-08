@@ -114,18 +114,52 @@ def scroll_to(labels, swipes=12):
     return None
 
 
-def nmea_rmc(lat, lon, knots):
-    """A $GPRMC sentence (position, speed over ground) for the emulator's GPS."""
-    def dm(v, deg_digits):
-        d = int(abs(v))
-        return f"{d:0{deg_digits}d}{(abs(v) - d) * 60:07.4f}"
-    t = time.gmtime()
-    body = (f"GPRMC,{t.tm_hour:02d}{t.tm_min:02d}{t.tm_sec:02d}.00,A,{dm(lat, 2)},{'N' if lat >= 0 else 'S'},"
-            f"{dm(lon, 3)},{'E' if lon >= 0 else 'W'},{knots:.1f},270.0,{t.tm_mday:02d}{t.tm_mon:02d}{t.tm_year % 100:02d},,,A")
-    checksum = 0
-    for ch in body:
-        checksum ^= ord(ch)
-    return f"${body}*{checksum:02X}"
+def find_prefix(prefix, root=None):
+    root = root if root is not None else dump()
+    for node in (root.iter("node") if root is not None else []):
+        if (node.get("text") or "").startswith(prefix):
+            m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+            if m:
+                x1, y1, x2, y2 = map(int, m.groups())
+                return node.get("text"), ((x1 + x2) // 2, (y1 + y2) // 2)
+    return None
+
+
+def scroll_to_prefix(prefix, swipes=12):
+    size = re.search(r"(\d+)x(\d+)", adb("shell", "wm", "size")).groups()
+    w, h = sorted(map(int, size), reverse=True)
+    for _ in range(swipes):
+        hit = find_prefix(prefix)
+        if hit:
+            return hit
+        adb("shell", "input", "swipe", str(w * 2 // 3), str(h * 3 // 4), str(w * 2 // 3), str(h // 4), "300")
+        time.sleep(0.8)
+    return None
+
+
+def checkable_near(y):
+    """Centre of the checkable node (a Switch) whose centre is closest to height y."""
+    root = dump()
+    best = None
+    for node in (root.iter("node") if root is not None else []):
+        if node.get("checkable") != "true":
+            continue
+        m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+        if m:
+            x1, y1, x2, y2 = map(int, m.groups())
+            c = ((x1 + x2) // 2, (y1 + y2) // 2)
+            if best is None or abs(c[1] - y) < abs(best[1] - y):
+                best = c
+    return best if best and abs(best[1] - y) < 120 else None
+
+
+def wait_gone(label, timeout=10):
+    end = time.time() + timeout
+    while time.time() < end:
+        if not find([label]):
+            return True
+        time.sleep(1)
+    return False
 
 
 def launch():
@@ -195,25 +229,36 @@ if scroll_to("Crash Log", swipes=20):
 else:
     fail("Crash Log row not found in Settings")
 
-# ── Driving lock, with a simulated drive through the emulator's GPS ──────────
-tap("Home", where="sidebar")
-lat, lon = 38.4496, -78.8689
-for i in range(8):
-    adb("emu", "geo", "nmea", nmea_rmc(lat, lon - i * 0.0003, 40.0), check=False)  # ~74 km/h
-    time.sleep(1)
-tap("Settings", where="sidebar during drive")
-adb("emu", "geo", "nmea", nmea_rmc(lat, lon - 0.003, 40.0), check=False)
-if wait_for("SETTINGS ARE LOCKED WHILE DRIVING", 10):
+# ── Developer options, simulated drive and driving lock ──────────────────────
+version = scroll_to_prefix("v0.0.5", swipes=25)
+if not version:
+    fail("Version line not found at the bottom of Settings")
+for _ in range(7):
+    adb("shell", "input", "tap", str(version[1][0]), str(version[1][1]))
+    time.sleep(0.3)
+row = scroll_to("Simulated Drive", swipes=6)
+if not row:
+    fail("Developer options did not appear after tapping the version line 7 times")
+switch = checkable_near(row[1][1])
+if not switch:
+    fail("No switch next to Simulated Drive")
+adb("shell", "input", "tap", str(switch[0]), str(switch[1]))
+if not wait_for("SIMULATED DRIVE", 10):
+    fail("Simulated drive banner did not appear")
+check_alive("simulated drive")
+# The drive starts at 30 mph; Settings (still open) must lock within a few seconds
+if wait_for("SETTINGS ARE LOCKED WHILE DRIVING", 20):
     screenshot("locked-while-driving")
-    for i in range(8):
-        adb("emu", "geo", "nmea", nmea_rmc(lat, lon - 0.003, 0.0), check=False)
-        time.sleep(1)
-    if find(["SETTINGS ARE LOCKED WHILE DRIVING"]):
-        warnings.append("Settings stayed locked 8 s after the simulated car stopped")
-    else:
+    tap("SIMULATED DRIVE", where="simulated drive banner")
+    if wait_gone("SETTINGS ARE LOCKED WHILE DRIVING", 10):
         screenshot("unlocked-after-stop")
+    else:
+        fail("Settings stayed locked 10 s after the simulated drive was stopped")
 else:
-    warnings.append("Settings did not lock during the simulated drive (emulator GPS may not report speed)")
+    screenshot("not-locked")
+    fail("Settings did not lock during the simulated drive")
+if find(["SIMULATED DRIVE"]):
+    fail("Simulated drive banner still shown after stopping it")
 check_alive("driving lock")
 
 # ── Update: install the debug APK over the release one; settings must survive ─
