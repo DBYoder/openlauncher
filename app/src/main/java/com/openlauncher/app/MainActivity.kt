@@ -1,6 +1,7 @@
 package com.openlauncher.app
 
 import com.openlauncher.app.ui.theme.LauncherTheme
+import com.openlauncher.app.data.colorOverrides
 import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -115,7 +116,8 @@ class MainActivity : ComponentActivity() {
                     textScale  = settings.textScale,
                     appFont    = settings.appFont,
                     isDayMode  = isDayMode,
-                    useCustomBg = settings.useCustomBackgroundColor
+                    useCustomBg = settings.useCustomBackgroundColor,
+                    colorOverrides = settings.colorOverrides(isDayMode)
                 ) {
                 if (!settings.onboardingCompleted) {
                     OnboardingScreen(

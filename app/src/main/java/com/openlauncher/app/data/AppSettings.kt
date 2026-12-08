@@ -85,7 +85,10 @@ data class AppSettings(
     val vitalsAsBars: Boolean = false,
     val speedometerDigitalOnly: Boolean = false,
     val gradientDirection: GradientDirection = GradientDirection.DIAGONAL,
-    val useCustomBackgroundColor: Boolean = false
+    val useCustomBackgroundColor: Boolean = false,
+    // Color Engine: per-role overrides (ARGB), kept separately for night and day
+    val nightColors: Map<ColorRole, Int> = emptyMap(),
+    val dayColors: Map<ColorRole, Int> = emptyMap()
 )
 
 fun defaultShortcuts() = listOf(
@@ -94,6 +97,14 @@ fun defaultShortcuts() = listOf(
     ShortcutConfig(label = "Music", isDefault = true, defaultIcon = DefaultShortcutIcon.MUSIC),
     ShortcutConfig(label = "Phone", isDefault = true, defaultIcon = DefaultShortcutIcon.PHONE)
 )
+
+fun AppSettings.colorOverrides(day: Boolean): Map<ColorRole, Int> = if (day) dayColors else nightColors
+
+/** Sets ([argb] non-null) or clears one role's override for day or night mode. */
+fun AppSettings.withColorOverride(day: Boolean, role: ColorRole, argb: Int?): AppSettings {
+    val updated = colorOverrides(day).toMutableMap().apply { if (argb == null) remove(role) else put(role, argb) }
+    return if (day) copy(dayColors = updated) else copy(nightColors = updated)
+}
 
 fun AppSettings.activeWidgetIds(): Set<String> = visibleWidgets.mapTo(mutableSetOf()) { it.id }
 

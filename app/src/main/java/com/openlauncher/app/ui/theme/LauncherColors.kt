@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import com.openlauncher.app.data.ColorRole
 
 /**
  * The launcher's colour roles. Widgets and screens ask for a role ("secondary text", "border") instead of writing a
@@ -36,6 +37,37 @@ data class LauncherColors(
     /** Destructive or alarming things: reset, stopped, errors. */
     val danger: Color,
 ) {
+    operator fun get(role: ColorRole): Color = when (role) {
+        ColorRole.CONTENT -> content
+        ColorRole.CONTENT_SECONDARY -> contentSecondary
+        ColorRole.LABEL -> label
+        ColorRole.BORDER -> border
+        ColorRole.DIVIDER -> divider
+        ColorRole.TRACK -> track
+        ColorRole.SURFACE -> surface
+        ColorRole.SURFACE_VARIANT -> surfaceVariant
+        ColorRole.DISABLED -> disabled
+        ColorRole.DANGER -> danger
+    }
+
+    /** These roles with the user's Color Engine overrides (ARGB) applied. */
+    fun withOverrides(overrides: Map<ColorRole, Int>): LauncherColors {
+        if (overrides.isEmpty()) return this
+        fun pick(role: ColorRole) = overrides[role]?.let { Color(it) } ?: this[role]
+        return LauncherColors(
+            content = pick(ColorRole.CONTENT),
+            contentSecondary = pick(ColorRole.CONTENT_SECONDARY),
+            label = pick(ColorRole.LABEL),
+            border = pick(ColorRole.BORDER),
+            divider = pick(ColorRole.DIVIDER),
+            track = pick(ColorRole.TRACK),
+            surface = pick(ColorRole.SURFACE),
+            surfaceVariant = pick(ColorRole.SURFACE_VARIANT),
+            disabled = pick(ColorRole.DISABLED),
+            danger = pick(ColorRole.DANGER),
+        )
+    }
+
     companion object {
         fun night(text: Color) = LauncherColors(
             content = text,

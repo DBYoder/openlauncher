@@ -18,7 +18,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
 | 8 | Launcher location: GPS every second, network fixes only as a fallback (re-scoped) | High: speedometer no longer stuck at the last speed when stopped; no drops to 0 mph / 0 m | S | Drive | [x] |
 | 9a | Screenshot previews in CI (Robolectric + Roborazzi), attached to the release | High: the only way to check visual changes without the head unit; prerequisite for #9 | M | No | [x] |
 | 9 | Semantic colour roles (replace ~250 hard-coded colours, 123 day/night pairs) | High: prerequisite for #10 and #11 | L | Visual check, day and night | [x] |
-| 10 | Advanced Color Engine: per-role colour overrides in Settings (upstream roadmap) | Medium | M (after #9) | Visual | [ ] |
+| 10 | Advanced Color Engine: per-role colour overrides in Settings (upstream roadmap) | Medium | M (after #9) | Visual | [x] |
 | 11 | Theming Engine: export / import themes as JSON (upstream roadmap) | Medium | M (after #9, #10) | Visual | [ ] |
 | 12 | Configurable grid size (3x2 fixed today) for wide head units | Medium-high on 1920x720 screens | M | Several resolutions | [x] |
 | 13 | Split `LauncherViewModel` (radio, weather, apps) into repositories, incrementally | Low now, pays off over time | L | Smoke test | [ ] |
@@ -74,6 +74,9 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
   pairs in the Home screen, Settings, sidebar and app library. Those used fixed greys in night mode and now follow the
   text colour setting. About 40 pairs that matched no role closely (widget-library greys, the full-grid warning,
   sidebar overlays) stay local; the Color Engine can absorb them if they turn out to matter.
+- **#10 Color Engine:** Settings → Colour Roles lists the ten roles with their current colour. Tapping one opens the
+  colour picker; overrides are kept separately for night and day (`color_roles_night` / `color_roles_day`, saved as
+  `role=AARRGGBB` pairs), apply on top of the theme, and can be reset one at a time or all at once.
 - **Dropped: RDS weather.** Android has no public API for RDS data; vendor radio apps expose at most the station name
   and radio text; TMC is essentially gone in North America and paid or encrypted elsewhere; RDS does not carry weather
   forecasts. #5 (cached forecast) is the realistic offline improvement.

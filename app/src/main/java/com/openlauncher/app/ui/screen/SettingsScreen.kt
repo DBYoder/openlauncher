@@ -7,6 +7,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -35,6 +36,10 @@ import com.openlauncher.app.data.GradientDirection
 import com.openlauncher.app.data.UnitSystem
 import com.openlauncher.app.data.GridSize
 import com.openlauncher.app.data.withGridSize
+import com.openlauncher.app.data.ColorRole
+import com.openlauncher.app.data.colorOverrides
+import com.openlauncher.app.data.withColorOverride
+import androidx.compose.ui.graphics.compositeOver
 import com.openlauncher.app.ui.theme.LocalDayMode
 import com.openlauncher.app.util.SunriseSunset
 import kotlinx.coroutines.launch
@@ -58,6 +63,8 @@ fun SettingsScreen(
     var showBgPicker          by remember { mutableStateOf(false) }
     var showGradientEndPicker by remember { mutableStateOf(false) }
     var showFontColorPicker   by remember { mutableStateOf(false) }
+    var showColorRoles        by remember { mutableStateOf(false) }
+    var editingRole           by remember { mutableStateOf<ColorRole?>(null) }
 
     // OpenDocument (not GetContent): only SAF document URIs carry a persistable
     // grant, so this is what actually keeps the wallpaper readable after reboot
@@ -516,6 +523,40 @@ fun SettingsScreen(
 
             SettingsDivider()
 
+            // Color Engine: per-role overrides for the current mode
+            val overrides = settings.colorOverrides(isDayMode)
+            SettingsRow(
+                label    = "Colour Roles",
+                sublabel = (if (isDayMode) "Day" else "Night") + " mode · " +
+                           if (overrides.isEmpty()) "theme defaults" else "${overrides.size} of ${ColorRole.entries.size} changed",
+                icon     = Icons.Default.Tune
+            ) {
+                if (overrides.isNotEmpty()) {
+                    TextButton(
+                        onClick = { onUpdate { if (isDayMode) copy(dayColors = emptyMap()) else copy(nightColors = emptyMap()) } },
+                        contentPadding = PaddingValues(horizontal = 6.dp),
+                        modifier = Modifier.height(28.dp)
+                    ) { Text("RESET ALL", color = accent, fontSize = 9.sp, letterSpacing = 1.sp) }
+                }
+                IconButton(onClick = { showColorRoles = !showColorRoles }) {
+                    Icon(
+                        if (showColorRoles) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        contentDescription = if (showColorRoles) "Hide colour roles" else "Show colour roles",
+                        tint = LauncherTheme.colors.contentSecondary
+                    )
+                }
+            }
+            if (showColorRoles) {
+                ColorRoleList(
+                    overrides = overrides,
+                    accent = accent,
+                    onEdit = { editingRole = it },
+                    onClear = { role -> onUpdate { withColorOverride(isDayMode, role, null) } }
+                )
+            }
+
+            SettingsDivider()
+
             SettingsRow(label = "Use Gradient", sublabel = "Blend two colors as background", icon = Icons.Default.Gradient) {
                 Switch(checked = settings.useGradient,
                     onCheckedChange = { onUpdate { copy(useGradient = it) } },
@@ -878,6 +919,61 @@ fun SettingsScreen(
             onColorSelected = { c -> onUpdate { copy(fontColor = c.toArgb()) } },
             onDismiss       = { showFontColorPicker = false }
         )
+    }
+
+    editingRole?.let { role ->
+        val day = LocalDayMode.current
+        // Night roles are often translucent; start the picker from the colour as it actually appears
+        val shown = LauncherTheme.colors[role].compositeOver(MaterialTheme.colorScheme.background)
+        ColorPickerDialog(
+            title           = role.title,
+            initialColor    = shown,
+            onColorSelected = { c -> onUpdate { withColorOverride(day, role, c.toArgb()) } },
+            onDismiss       = { editingRole = null }
+        )
+    }
+}
+
+/** One row per colour role: its current colour, a reset when overridden, tap to change. */
+@Composable
+private fun ColorRoleList(
+    overrides: Map<ColorRole, Int>,
+    accent: Color,
+    onEdit: (ColorRole) -> Unit,
+    onClear: (ColorRole) -> Unit
+) {
+    val colors = LauncherTheme.colors
+    val background = MaterialTheme.colorScheme.background
+    Column(Modifier.fillMaxWidth().padding(start = 32.dp, bottom = 6.dp)) {
+        ColorRole.entries.forEach { role ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onEdit(role) }
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(colors[role].compositeOver(background))
+                        .border(0.5.dp, colors.border, RoundedCornerShape(5.dp))
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(role.title, color = colors.content, fontSize = 12.sp)
+                    Text(role.description, color = colors.label, fontSize = 10.sp)
+                }
+                if (role in overrides) {
+                    TextButton(
+                        onClick = { onClear(role) },
+                        contentPadding = PaddingValues(horizontal = 6.dp),
+                        modifier = Modifier.height(26.dp)
+                    ) { Text("DEFAULT", color = accent, fontSize = 9.sp, letterSpacing = 1.sp) }
+                }
+            }
+        }
     }
 }
 
