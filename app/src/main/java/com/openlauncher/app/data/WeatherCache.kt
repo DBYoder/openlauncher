@@ -49,15 +49,20 @@ data class CachedWeather(val state: WeatherState, val lat: Double, val lon: Doub
             }.getOrNull()
         }
 
-        /** Equirectangular approximation: plenty for a 100 km threshold. */
-        private fun approxDistanceM(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-            val r = 6_371_000.0
-            val x = Math.toRadians(lon2 - lon1) * cos(Math.toRadians((lat1 + lat2) / 2))
-            val y = Math.toRadians(lat2 - lat1)
-            return sqrt(x * x + y * y) * r
-        }
     }
 }
+
+/** Equirectangular approximation: plenty for 100-150 km thresholds. */
+internal fun approxDistanceM(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+    val r = 6_371_000.0
+    val x = Math.toRadians(lon2 - lon1) * cos(Math.toRadians((lat1 + lat2) / 2))
+    val y = Math.toRadians(lat2 - lat1)
+    return sqrt(x * x + y * y) * r
+}
+
+/** What to show under the temperature: "FORECAST" for a saved forecast, else [weatherAgeLabel]. */
+fun weatherSourceLabel(state: WeatherState, nowMs: Long): String =
+    if (state.isForecast) "FORECAST" else weatherAgeLabel(state.fetchedAtMs, nowMs)
 
 /** "", or how old the reading is ("50 MIN AGO", "3 H AGO") once it is old enough to matter. */
 fun weatherAgeLabel(fetchedAtMs: Long, nowMs: Long): String {

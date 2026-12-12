@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.Context
 import com.openlauncher.app.data.CachedWeather
 import com.openlauncher.app.data.WeatherApi
+import com.openlauncher.app.data.WeatherForecast
+import com.openlauncher.app.data.chooseWeather
 import com.openlauncher.app.model.WeatherState
 import com.openlauncher.app.util.LocationData
 import kotlinx.coroutines.CoroutineScope
@@ -17,9 +19,9 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
 /**
- * Current weather for the car's position. The last reading is kept on disk: a head unit is offline most of the time,
- * so after a reboot the widget shows the saved reading (with its age) until a connection brings a new one.
- * See [CachedWeather] for when it expires.
+ * Current weather for the car's position. A head unit is offline most of the time, so every successful fetch also
+ * saves the last reading and a 7-day hourly forecast; offline, the widget shows this hour's forecast (see
+ * [chooseWeather] for the order, [WeatherForecast] and [CachedWeather] for when each stops being used).
  */
 class WeatherController(
     app: Application,
@@ -29,8 +31,9 @@ class WeatherController(
 ) {
     private val prefs = app.getSharedPreferences("weather_cache", Context.MODE_PRIVATE)
     private var cached: CachedWeather? = CachedWeather.decode(prefs.getString("last", null))
+    private var forecast: WeatherForecast? = WeatherForecast.decode(prefs.getString("forecast", null))
 
-    private val _weather = MutableStateFlow(cached?.takeIf { it.usable(System.currentTimeMillis(), null, null) }?.state)
+    private val _weather = MutableStateFlow(chooseWeather(cached, forecast, System.currentTimeMillis(), null, null))
     val weather: StateFlow<WeatherState?> = _weather
 
     private val _error = MutableStateFlow<String?>(null)
@@ -43,7 +46,13 @@ class WeatherController(
         // Always request celsius — the state stores celsius and the widget
         // converts for display, so requesting fahrenheit just round-tripped
         // the value through two lossy conversions
-        val cw = WeatherApi.service.getForecast(lat, lon, temperatureUnit = "celsius").currentWeather
+        val response = WeatherApi.service.getForecast(lat, lon, temperatureUnit = "celsius")
+        val cw = response.currentWeather
+        val h = response.hourly
+        WeatherForecast.fromHourly(lat, lon, System.currentTimeMillis(), h?.time, h?.temperature, h?.weatherCode, h?.windSpeed, h?.isDay)?.let {
+            forecast = it
+            prefs.edit().putString("forecast", it.encode()).apply()
+        }
         if (cw != null) {
             val state = WeatherState(
                 temperatureCelsius = cw.temperature,
@@ -72,11 +81,9 @@ class WeatherController(
         job = scope.launch { fetchNow(lat, lon) }
     }
 
-    /** Hides the saved reading once it is too old or the car is too far from where it was taken. */
-    private fun expire(lat: Double?, lon: Double?) {
-        val c = cached ?: return
-        if (_weather.value != null && _weather.value == c.state && !c.usable(System.currentTimeMillis(), lat, lon))
-            _weather.value = null
+    /** Moves from the live reading to this hour's forecast as time passes, and drops both once out of range. */
+    private fun refresh(lat: Double?, lon: Double?) {
+        _weather.value = chooseWeather(cached, forecast, System.currentTimeMillis(), lat, lon)
     }
 
     /**
@@ -88,7 +95,7 @@ class WeatherController(
         scope.launch {
             var nextFetchMs = 0L
             merge(location.filterNotNull(), minuteTicker.mapNotNull { location.value }).collect { loc ->
-                expire(loc.latitude, loc.longitude)
+                refresh(loc.latitude, loc.longitude)
                 val now = System.currentTimeMillis()
                 if (now >= nextFetchMs && job?.isActive != true) {
                     nextFetchMs = now + 2 * 60 * 1_000L
@@ -99,7 +106,7 @@ class WeatherController(
                 }
             }
         }
-        // Without a fix the reading still has to age out
-        scope.launch { minuteTicker.collect { if (location.value == null) expire(null, null) } }
+        // Without a fix the reading still has to age out (and the forecast move on to the next hour)
+        scope.launch { minuteTicker.collect { if (location.value == null) refresh(null, null) } }
     }
 }

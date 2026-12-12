@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.openlauncher.app.data.weatherAgeLabel
+import com.openlauncher.app.data.weatherSourceLabel
 import com.openlauncher.app.model.WeatherState
 import kotlinx.coroutines.delay
 
@@ -58,7 +58,7 @@ fun WeatherWidget(
                     fontSize      = 9.sp,
                     letterSpacing = 1.sp
                 )
-                val age = weatherAgeLabel(state.fetchedAtMs, now)
+                val age = weatherSourceLabel(state, now)
                 if (age.isNotEmpty()) {
                     Text(
                         text          = age,
