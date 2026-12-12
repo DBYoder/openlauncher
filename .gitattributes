@@ -1,0 +1,2 @@
+tools/headunit/*.cmd text eol=crlf
+tools/headunit/README.txt text eol=crlf
