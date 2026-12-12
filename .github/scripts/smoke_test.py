@@ -229,7 +229,7 @@ if scroll_to("Crash Log", swipes=20):
 else:
     fail("Crash Log row not found in Settings")
 
-# ── Developer options, simulated drive and driving lock ──────────────────────
+# ── Developer options and simulated drive ──────────────────────
 version = scroll_to_prefix("v0.0.5", swipes=25)
 if not version:
     fail("Version line not found at the bottom of Settings")
@@ -246,20 +246,16 @@ adb("shell", "input", "tap", str(switch[0]), str(switch[1]))
 if not wait_for("SIMULATED DRIVE", 10):
     fail("Simulated drive banner did not appear")
 check_alive("simulated drive")
-# The drive starts at 30 mph; Settings (still open) must lock within a few seconds
-if wait_for("SETTINGS ARE LOCKED WHILE DRIVING", 20):
-    screenshot("locked-while-driving")
-    tap("SIMULATED DRIVE", where="simulated drive banner")
-    if wait_gone("SETTINGS ARE LOCKED WHILE DRIVING", 10):
-        screenshot("unlocked-after-stop")
-    else:
-        fail("Settings stayed locked 10 s after the simulated drive was stopped")
-else:
-    screenshot("not-locked")
-    fail("Settings did not lock during the simulated drive")
+# Let it drive for a while (town speed), then stop it from the banner
+time.sleep(8)
+check_alive("simulated drive running")
+screenshot("simulated-drive")
+tap("SIMULATED DRIVE", where="simulated drive banner")
+if not wait_gone("SIMULATED DRIVE", 10):
+    fail("Simulated drive banner still shown after tapping it")
 if find(["SIMULATED DRIVE"]):
     fail("Simulated drive banner still shown after stopping it")
-check_alive("driving lock")
+check_alive("simulated drive stopped")
 
 # ── Update: install the debug APK over the release one; settings must survive ─
 if first_apk != debug_apk:

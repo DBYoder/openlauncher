@@ -78,11 +78,7 @@ class MainActivity : ComponentActivity() {
             val isData      by vm.isData.collectAsStateWithLifecycle()
             val isDayModeVM by vm.isDayMode.collectAsStateWithLifecycle()
             val hardwareRadio by vm.hardwareRadio.collectAsStateWithLifecycle()
-            val editingLocked by vm.editingLocked.collectAsStateWithLifecycle()
             val simulatingDrive by vm.simulatingDrive.collectAsStateWithLifecycle()
-            val lockedToast = {
-                android.widget.Toast.makeText(this, "Editing is locked while driving", android.widget.Toast.LENGTH_SHORT).show()
-            }
             val systemIsDark = isSystemInDarkTheme()
             val isDayMode = if (settings.dayNightMode == DayNightMode.SYSTEM) !systemIsDark else isDayModeVM
             val pickerSlot      by vm.shortcutPickerSlot.collectAsStateWithLifecycle()
@@ -179,10 +175,10 @@ class MainActivity : ComponentActivity() {
                                             vm.launchApp(shortcut.packageName)
                                         }
                                     },
-                                    onShortcutLongPress  = { slot -> if (editingLocked) lockedToast() else vm.startShortcutPicker(slot) },
-                                    onShortcutRemove     = { slot -> if (editingLocked) lockedToast() else vm.removeShortcut(slot) },
-                                    onShortcutSetIcon    = { slot, icon -> if (editingLocked) lockedToast() else vm.setShortcutIcon(slot, icon) },
-                                    onReorder            = { from, to -> if (editingLocked) lockedToast() else vm.reorderShortcut(from, to) }
+                                    onShortcutLongPress  = { slot -> vm.startShortcutPicker(slot) },
+                                    onShortcutRemove     = { slot -> vm.removeShortcut(slot) },
+                                    onShortcutSetIcon    = { slot, icon -> vm.setShortcutIcon(slot, icon) },
+                                    onReorder            = { from, to -> vm.reorderShortcut(from, to) }
                                 )
                             }
                         }
@@ -240,8 +236,7 @@ class MainActivity : ComponentActivity() {
                                         onRadioCycleFm        = { vm.radioCycleFm() },
                                         onRadioSwitchAm       = { vm.radioSwitchAm() },
                                         onRadioTune           = { band, freq -> vm.radioTune(band, freq) },
-                                        onAssignRadio         = { vm.startRadioPicker() },
-                                        editingLocked         = editingLocked
+                                        onAssignRadio         = { vm.startRadioPicker() }
                                     )
 
                                     NavDestination.APP_LIBRARY -> AppLibraryScreen(
@@ -267,7 +262,6 @@ class MainActivity : ComponentActivity() {
                                         accent   = accent,
                                         onUpdate = { block -> vm.updateSettings(block) },
                                         onReset  = { vm.resetSettings() },
-                                        editingLocked = editingLocked,
                                         simulatingDrive = simulatingDrive,
                                         onSimulatedDrive = { on -> if (on) vm.startSimulatedDrive() else vm.stopSimulatedDrive() }
                                     )
