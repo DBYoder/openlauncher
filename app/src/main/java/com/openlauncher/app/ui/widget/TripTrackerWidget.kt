@@ -239,7 +239,7 @@ fun TripTrackerWidget(
                     Text(
                         text = "DISTANCE // DIST",
                         color = labelColor,
-                        fontSize = 6.5.sp,
+                        fontSize = 8.5.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.5.sp
@@ -277,7 +277,7 @@ fun TripTrackerWidget(
                     Text(
                         text = statusTag,
                         color = statusTagColor,
-                        fontSize = 6.sp,
+                        fontSize = 8.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace,
                         maxLines = 1,
@@ -294,14 +294,14 @@ fun TripTrackerWidget(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("TRIP [TIME]", color = labelColor, fontSize = 6.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                        Text("TRIP [TIME]", color = labelColor, fontSize = 8.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
                         Box {
                             Text("88:88:88", color = dimDisplayColor, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
                             Text(formatTime(trip.elapsedMs / 1000), color = displayColor, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
                         }
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("STOPPED [TIME]", color = labelColor, fontSize = 6.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                        Text("STOPPED [TIME]", color = labelColor, fontSize = 8.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
                         Box {
                             Text("88:88:88", color = dimDisplayColor, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
                             Text(formatTime(trip.stoppedMs / 1000), color = displayColor, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
@@ -319,7 +319,7 @@ fun TripTrackerWidget(
                         Text(
                             text = "MOVING AVG // SPD",
                             color = labelColor,
-                            fontSize = 6.5.sp,
+                            fontSize = 8.5.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.5.sp
@@ -347,7 +347,7 @@ fun TripTrackerWidget(
                             Text(
                                 text = speedUnit,
                                 color = displayColor,
-                                fontSize = 7.sp,
+                                fontSize = 9.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(bottom = 1.dp)
@@ -359,7 +359,7 @@ fun TripTrackerWidget(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text("OVERALL", color = labelColor, fontSize = 6.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                        Text("OVERALL", color = labelColor, fontSize = 8.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
                         Text(
                             text = "%.1f".format(overallSpeedDisplay),
                             color = displayColor,
@@ -378,7 +378,7 @@ fun TripTrackerWidget(
                     Text(
                         text = if (isMetric) "ACCEL TEST // 0-100" else "ACCEL TEST // 0-60",
                         color = labelColor,
-                        fontSize = 6.5.sp,
+                        fontSize = 8.5.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.5.sp
@@ -419,21 +419,21 @@ fun TripTrackerWidget(
                         Text(
                             text = "[READY]",
                             color = if (accelState == "READY") activeAccent else dimDisplayColor,
-                            fontSize = 6.sp,
+                            fontSize = 8.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace
                         )
                         Text(
                             text = "[RUNNING]",
                             color = if (accelState == "RUNNING" || isSimulating) Color(0xFFE6A23C) else dimDisplayColor,
-                            fontSize = 6.sp,
+                            fontSize = 8.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace
                         )
                         Text(
                             text = "[COMPLETE]",
                             color = if (accelState == "COMPLETE") teRed else dimDisplayColor,
-                            fontSize = 6.sp,
+                            fontSize = 8.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace
                         )
@@ -453,7 +453,7 @@ fun TripTrackerWidget(
                         Text(
                             text = "SPEED // TARGET %d".format(targetSpeed.toInt()),
                             color = labelColor,
-                            fontSize = 6.5.sp,
+                            fontSize = 8.5.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.5.sp
@@ -481,7 +481,7 @@ fun TripTrackerWidget(
                             Text(
                                 text = targetSpeedUnit,
                                 color = displayColor,
-                                fontSize = 7.sp,
+                                fontSize = 9.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(bottom = 1.dp)
@@ -493,7 +493,7 @@ fun TripTrackerWidget(
                         Text(
                             text = if (accelState == "READY" && !isSimulating) "TAP SPEED TO TEST" else "BEST RECORD",
                             color = if (accelState == "READY" && !isSimulating) activeAccent.copy(alpha = 0.7f) else labelColor,
-                            fontSize = 5.5.sp,
+                            fontSize = 7.5.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold
                         )
@@ -626,7 +626,7 @@ private fun TeTactileButton(
         Text(
             text = label,
             color = printedLabelColor,
-            fontSize = 7.sp,
+            fontSize = 9.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.5.sp

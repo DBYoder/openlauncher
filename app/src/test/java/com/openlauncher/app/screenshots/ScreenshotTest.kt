@@ -8,6 +8,9 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -118,6 +121,17 @@ abstract class ScreenshotTest {
 
     @Test fun home() = shootEach("home", 1280.dp, 720.dp) { day -> Home(AppSettings(), day) }
 
+    /** A 9-inch 1024x600 head unit at the default text scale, and at a larger one. */
+    @Test fun home9inch() = shootEach("home_9in", 1024.dp, 600.dp) { day -> Home(AppSettings(), day) }
+
+    @Test fun home9inchLargeText() = shootEach("home_9in_text160", 1024.dp, 600.dp, textScale = 1.6f) { day ->
+        Home(AppSettings(textScale = 1.6f), day)
+    }
+
+    @Test fun settings9inch() = shootEach("settings_9in", 960.dp, 600.dp) { _ ->
+        SettingsScreen(settings = AppSettings(), accent = accent, onUpdate = {}, onReset = {}, modifier = Modifier.fillMaxSize())
+    }
+
     @Test fun homeWide5x2() = shootEach("home_5x2", 1280.dp, 720.dp) { day ->
         val settings = AppSettings(
             gridSize = GridSize(5, 2),
@@ -161,15 +175,21 @@ abstract class ScreenshotTest {
         SettingsScreen(settings = AppSettings(), accent = accent, onUpdate = {}, onReset = {}, modifier = Modifier.fillMaxSize())
     }
 
-    private fun shootEach(name: String, width: Dp, height: Dp, content: @Composable (isDayMode: Boolean) -> Unit) {
+    private fun shootEach(
+        name: String, width: Dp, height: Dp, textScale: Float = AppSettings().textScale, content: @Composable (isDayMode: Boolean) -> Unit,
+    ) {
         compose.mainClock.autoAdvance = false // widgets run clock loops; never wait for them to go idle
         compose.setContent {
+            // Text Scale works through the font scale, as in MainActivity
+            val base = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(base.density, base.fontScale * textScale)) {
             OpenLauncherTheme(accent = accent, isDayMode = isDayMode) {
                 Box(
                     Modifier.size(width, height)
                         .background(if (isDayMode) Color(0xFFEEEEEE) else Color.Black)
                         .testTag("shot")
                 ) { content(isDayMode) }
+            }
             }
         }
         compose.mainClock.advanceTimeBy(1_000)

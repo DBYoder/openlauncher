@@ -230,7 +230,7 @@ private fun RadioDeck(
             Spacer(Modifier.height(3.dp))
             Text(
                 "Start your head unit's radio app — or assign it below so Open Launcher can mirror and control it",
-                color = dimColor, fontSize = 7.sp, fontFamily = FontFamily.Monospace,
+                color = dimColor, fontSize = 9.sp, fontFamily = FontFamily.Monospace,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 lineHeight = 10.sp,
                 modifier = Modifier.padding(horizontal = 28.dp)
@@ -247,7 +247,7 @@ private fun RadioDeck(
             ) {
                 Text(
                     "ASSIGN RADIO APP",
-                    color = accent, fontSize = 7.5.sp, fontFamily = FontFamily.Monospace,
+                    color = accent, fontSize = 9.5.sp, fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold, letterSpacing = 1.sp
                 )
             }
@@ -302,7 +302,7 @@ private fun RadioDeck(
                             Text(
                                 b,
                                 color = if (active) chipActiveText else dimColor,
-                                fontSize = 8.sp, fontFamily = FontFamily.Monospace,
+                                fontSize = 10.sp, fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp
                             )
                         }
@@ -322,7 +322,7 @@ private fun RadioDeck(
                     Text(
                         displayBand,
                         color = chipActiveText,
-                        fontSize = 8.sp, fontFamily = FontFamily.Monospace,
+                        fontSize = 10.sp, fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp
                     )
                 }
@@ -368,7 +368,7 @@ private fun RadioDeck(
                 Text(
                     text = (if (!powerOn) "RADIO OFF" else hardwareRadio.stationName ?: "LIVE").uppercase(),
                     color = if (powerOn) accent else dimColor.copy(alpha = 0.5f),
-                    fontSize = 8.sp, fontFamily = FontFamily.Monospace,
+                    fontSize = 10.sp, fontFamily = FontFamily.Monospace,
                     letterSpacing = 1.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 if (powerOn) {
@@ -461,11 +461,11 @@ private fun RadioDeck(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(1.dp)
                         ) {
-                            Text("${pIdx + 1}", color = presetNumColor, fontSize = 7.sp,
+                            Text("${pIdx + 1}", color = presetNumColor, fontSize = 9.sp,
                                 fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
                             Text(
                                 if (isFm) "%.1f".format(presetFreq) else "%.0f".format(presetFreq),
-                                color = presetFreqColor, fontSize = 6.sp,
+                                color = presetFreqColor, fontSize = 8.sp,
                                 fontFamily = FontFamily.Monospace
                             )
                         }
@@ -503,7 +503,7 @@ private fun RadioFlatButton(
                 active   -> accent
                 else     -> dimColor
             },
-            fontSize = 8.sp,
+            fontSize = 10.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.8.sp
@@ -562,7 +562,7 @@ private fun StandardMinimalPlayer(
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Icon(Icons.Default.PhoneAndroid, null, tint = accent.copy(alpha = 0.7f), modifier = Modifier.size(28.dp))
-                                    Text("CARPLAY", color = accent.copy(alpha = 0.6f), fontSize = 8.sp, letterSpacing = 2.sp)
+                                    Text("CARPLAY", color = accent.copy(alpha = 0.6f), fontSize = 10.sp, letterSpacing = 2.sp)
                                 }
                             }
                         }
@@ -585,7 +585,7 @@ private fun StandardMinimalPlayer(
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Icon(Icons.Default.DirectionsCar, null, tint = accent.copy(alpha = 0.7f), modifier = Modifier.size(28.dp))
-                                    Text("ANDROID AUTO", color = accent.copy(alpha = 0.6f), fontSize = 8.sp, letterSpacing = 2.sp)
+                                    Text("ANDROID AUTO", color = accent.copy(alpha = 0.6f), fontSize = 10.sp, letterSpacing = 2.sp)
                                 }
                             }
                         }
@@ -596,7 +596,7 @@ private fun StandardMinimalPlayer(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(Icons.Default.MusicNote, null, tint = idleIconColor, modifier = Modifier.size(24.dp))
-                        Text("NO MEDIA PLAYING", color = idleTextColor, fontSize = 7.sp, letterSpacing = 1.sp)
+                        Text("NO MEDIA PLAYING", color = idleTextColor, fontSize = 9.sp, letterSpacing = 1.sp)
                     }
                 }
             }

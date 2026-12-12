@@ -117,7 +117,7 @@ fun AltimeterWidget(
             Text(
                 text = "ALTITUDE",
                 color = labelColor,
-                fontSize = 7.sp,
+                fontSize = 9.sp,
                 letterSpacing = 1.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -154,11 +154,11 @@ fun AltimeterWidget(
             verticalAlignment     = Alignment.Bottom
         ) {
             Column {
-                Text("ROLL",  color = labelColor, fontSize = 7.sp, letterSpacing = 1.sp)
+                Text("ROLL",  color = labelColor, fontSize = 9.sp, letterSpacing = 1.sp)
                 Text("%.1f°".format(displayRoll),  color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("PITCH", color = labelColor, fontSize = 7.sp, letterSpacing = 1.sp, textAlign = TextAlign.End)
+                Text("PITCH", color = labelColor, fontSize = 9.sp, letterSpacing = 1.sp, textAlign = TextAlign.End)
                 Text("%.1f°".format(displayPitch), color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
             }
         }

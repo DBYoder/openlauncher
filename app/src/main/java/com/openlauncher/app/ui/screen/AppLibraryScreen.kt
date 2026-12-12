@@ -237,7 +237,7 @@ private fun AppTile(
             overflow      = TextOverflow.Ellipsis,
             textAlign     = TextAlign.Center,
             letterSpacing = 1.sp,
-            fontSize      = 8.sp
+            fontSize      = 10.sp
         )
     }
 }

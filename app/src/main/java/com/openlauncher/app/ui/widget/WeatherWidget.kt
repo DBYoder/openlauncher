@@ -63,7 +63,7 @@ fun WeatherWidget(
                     Text(
                         text          = age,
                         color         = subColor,
-                        fontSize      = 8.sp,
+                        fontSize      = 10.sp,
                         letterSpacing = 1.sp
                     )
                 }

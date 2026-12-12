@@ -265,7 +265,7 @@ private fun BarGauge(
             Text(
                 text = label,
                 color = labelColor,
-                fontSize = 8.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.5.sp
             )
@@ -381,7 +381,7 @@ private fun DialGauge(
                 Text(
                     text = label,
                     color = labelColor,
-                    fontSize = 7.sp,
+                    fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.5.sp,
                     textAlign = TextAlign.Center

@@ -106,7 +106,8 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(
                 LocalDensity provides Density(
                     density   = baseDensity.density * settings.uiScale,
-                    fontScale = baseDensity.fontScale
+                    // Text Scale applies to every text, including the many fixed sizes in the widgets
+                    fontScale = baseDensity.fontScale * settings.textScale
                 )
             ) {
                 if (!settingsLoaded) {
@@ -116,7 +117,6 @@ class MainActivity : ComponentActivity() {
                     background = bg,
                     textColor  = textColor,
                     fontBold   = settings.fontBold,
-                    textScale  = settings.textScale,
                     appFont    = settings.appFont,
                     isDayMode  = isDayMode,
                     useCustomBg = settings.useCustomBackgroundColor,
@@ -153,7 +153,7 @@ class MainActivity : ComponentActivity() {
                         val sidebarContent: @Composable () -> Unit = {
                             val sidebarDensity = Density(
                                 density = baseDensity.density * (1.0f + (settings.uiScale - 1.0f) * 0.35f),
-                                fontScale = baseDensity.fontScale
+                                fontScale = baseDensity.fontScale * settings.textScale
                             )
                             CompositionLocalProvider(LocalDensity provides sidebarDensity) {
                                 Sidebar(

@@ -443,7 +443,7 @@ fun HomeScreen(
                         style         = MaterialTheme.typography.labelSmall,
                         color         = labelColor,
                         letterSpacing = 2.sp,
-                        fontSize      = 8.sp,
+                        fontSize      = 10.sp,
                         modifier      = Modifier
                             .align(Alignment.TopStart)
                             .padding(start = 10.dp, top = 7.dp)
@@ -838,7 +838,7 @@ private fun WidgetLibraryDialog(
                 Text(
                     text          = "ALL ${settings.gridSize.cells} CELLS OCCUPIED — REMOVE A WIDGET TO ADD MORE",
                     color         = if (isDayMode) Color(0xFFE03131) else Color(0xFF3A3A3A),
-                    fontSize      = 8.sp,
+                    fontSize      = 10.sp,
                     letterSpacing = 1.sp,
                     modifier      = Modifier.fillMaxWidth(),
                     textAlign     = TextAlign.Center
@@ -880,7 +880,7 @@ private fun WidgetLibraryCard(
         Text(
             text          = info.title,
             color         = labelColor,
-            fontSize      = 7.sp,
+            fontSize      = 9.sp,
             letterSpacing = 1.sp,
             textAlign     = TextAlign.Center,
             maxLines      = 2,
@@ -898,7 +898,7 @@ private fun WidgetLibraryCard(
                 !canAdd  -> LauncherTheme.colors.disabled
                 else     -> LauncherTheme.colors.icon
             },
-            fontSize      = 6.sp,
+            fontSize      = 8.sp,
             letterSpacing = 1.sp,
             textAlign     = TextAlign.Center
         )

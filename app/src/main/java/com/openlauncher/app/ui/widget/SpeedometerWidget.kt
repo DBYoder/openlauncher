@@ -128,7 +128,7 @@ fun SpeedometerWidget(
                 Text(
                     text          = unitLabel,
                     color         = contentColor.copy(alpha = subAlpha),
-                    fontSize      = 8.sp,
+                    fontSize      = 10.sp,
                     letterSpacing = 2.sp
                 )
             }

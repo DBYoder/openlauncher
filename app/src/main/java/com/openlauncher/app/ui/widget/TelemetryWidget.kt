@@ -157,7 +157,7 @@ fun TelemetryWidget(
                     style         = MaterialTheme.typography.labelSmall,
                     color         = subColor,
                     letterSpacing = 1.sp,
-                    fontSize      = 7.sp
+                    fontSize      = 9.sp
                 )
                 Text(
                     text     = if (location != null) formatLat(location.latitude) else "—",
@@ -174,7 +174,7 @@ fun TelemetryWidget(
                     style         = MaterialTheme.typography.labelSmall,
                     color         = subColor,
                     letterSpacing = 1.sp,
-                    fontSize      = 7.sp,
+                    fontSize      = 9.sp,
                     textAlign     = TextAlign.End
                 )
                 Text(

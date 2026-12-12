@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -802,9 +803,9 @@ fun SettingsScreen(
                 ) {}
                 Slider(
                     value         = settings.textScale,
-                    onValueChange = { onUpdate { copy(textScale = it) } },
-                    valueRange    = 0.8f..1.4f,
-                    steps         = 5,
+                    onValueChange = { onUpdate { copy(textScale = (it * 10).roundToInt() / 10f) } },
+                    valueRange    = 0.8f..2.0f,
+                    steps         = 11,
                     colors        = sliderColors(accent),
                     modifier      = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                 )
@@ -1266,7 +1267,7 @@ private fun GridStepper(label: String, value: Int, range: IntRange, accent: Colo
     val textColor = LauncherTheme.colors.content
     val dimColor  = LauncherTheme.colors.disabled
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, color = dimColor, fontSize = 8.sp, letterSpacing = 1.sp)
+        Text(label, color = dimColor, fontSize = 10.sp, letterSpacing = 1.sp)
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { onValue(value - 1) }, enabled = value > range.first, modifier = Modifier.size(32.dp)) {
                 Icon(Icons.Default.Remove, "Fewer", tint = if (value > range.first) accent else dimColor, modifier = Modifier.size(16.dp))
