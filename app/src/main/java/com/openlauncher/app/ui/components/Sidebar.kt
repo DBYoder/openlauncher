@@ -43,9 +43,12 @@ import com.openlauncher.app.model.NavDestination
 import com.openlauncher.app.ui.theme.LocalDayMode
 import kotlin.math.roundToInt
 
-private val ICON_SIZE   = 22.dp
+// Before Sidebar Size scaling (settings.sidebarScale, 1.5x by default): a 52 dp slot is ~78 dp on screen
+private val ICON_SIZE   = 26.dp
+private val APP_ICON_SIZE = 30.dp
 private val SLOT_SIZE   = 52.dp
 
+/** The sidebar, drawn [AppSettings.sidebarScale] times larger so its buttons are easy to hit while driving. */
 @Composable
 fun Sidebar(
     currentDest: NavDestination,
@@ -59,6 +62,31 @@ fun Sidebar(
     onReorder: (from: Int, to: Int) -> Unit,
     isHorizontal: Boolean = false,
     modifier: Modifier = Modifier
+) {
+    val base = LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalDensity provides androidx.compose.ui.unit.Density(base.density * settings.sidebarScale, base.fontScale)
+    ) {
+        SidebarBody(
+            currentDest, settings, installedIconFor, onNavigate, onShortcutClick, onShortcutLongPress,
+            onShortcutRemove, onShortcutSetIcon, onReorder, isHorizontal, modifier
+        )
+    }
+}
+
+@Composable
+private fun SidebarBody(
+    currentDest: NavDestination,
+    settings: AppSettings,
+    installedIconFor: (String) -> Drawable?,
+    onNavigate: (NavDestination) -> Unit,
+    onShortcutClick: (Int) -> Unit,
+    onShortcutLongPress: (Int) -> Unit,
+    onShortcutRemove: (Int) -> Unit,
+    onShortcutSetIcon: (Int, DefaultShortcutIcon?) -> Unit,
+    onReorder: (from: Int, to: Int) -> Unit,
+    isHorizontal: Boolean,
+    modifier: Modifier
 ) {
     val isDayMode    = LocalDayMode.current
     val accent       = Color(settings.accentColor)
@@ -170,7 +198,7 @@ fun Sidebar(
                 modifier = Modifier
                     .align(Alignment.Center)
                     .fillMaxHeight()
-                    .padding(horizontal = 150.dp)
+                    .padding(horizontal = SLOT_SIZE * 3 + 4.dp)
                     .horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -342,12 +370,12 @@ private fun ShortcutSlot(
             resolvedIcon != null -> {
                 // Cache per icon — every slot recomposes each drag frame, and an
                 // un-remembered toBitmap allocated a fresh bitmap per slot per frame
-                val bmp = remember(resolvedIcon) { resolvedIcon.toBitmap(44, 44) }
+                val bmp = remember(resolvedIcon) { resolvedIcon.toBitmap(128, 128) }
                 Icon(
                     painter            = BitmapPainter(bmp.asImageBitmap()),
                     contentDescription = shortcut.label,
                     tint               = Color.Unspecified,
-                    modifier           = Modifier.size(26.dp)
+                    modifier           = Modifier.size(APP_ICON_SIZE)
                 )
             }
             shortcut.isDefault -> {

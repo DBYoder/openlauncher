@@ -59,6 +59,8 @@ data class AppSettings(
     val fontBold: Boolean = false,
     val textScale: Float = 1.3f,
     val uiScale: Float = 1.0f,
+    // How much larger the sidebar's buttons are drawn (1.5 = 78 dp buttons instead of 52 dp)
+    val sidebarScale: Float = 1.5f,
     val clockStyle: ClockStyle = ClockStyle.DIGITAL,
     // Clocks follow the time zone GPS says the car is in, not the head unit's own setting
     val timeZoneFromGps: Boolean = true,

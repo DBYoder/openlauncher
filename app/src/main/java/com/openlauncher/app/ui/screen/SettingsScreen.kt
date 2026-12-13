@@ -459,6 +459,24 @@ fun SettingsScreen(
 
         // ── Sidebar Shortcuts ─────────────────────────────────────────────────
         SettingsSection("Sidebar") {
+            Column {
+                SettingsRow(
+                    label    = "Sidebar Size",
+                    sublabel = "${"%.0f".format(settings.sidebarScale * 100)}%  — larger buttons are easier to hit while driving",
+                    icon     = Icons.Default.ZoomIn
+                ) {}
+                Slider(
+                    value         = settings.sidebarScale,
+                    onValueChange = { v -> onUpdate { copy(sidebarScale = (v * 10).roundToInt() / 10f) } },
+                    valueRange    = 1.0f..2.0f,
+                    steps         = 9,
+                    colors        = sliderColors(accent),
+                    modifier      = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                )
+            }
+
+            SettingsDivider()
+
             settings.shortcuts.forEachIndexed { index, shortcut ->
                 if (index > 0) SettingsDivider()
                 SettingsRow(

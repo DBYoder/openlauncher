@@ -39,6 +39,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
 | 28 | Weather offline: save a 7-day hourly forecast and show the hour it covers | High: from the car test | S | Drive without internet | [x] |
 | 29 | Clocks follow the time zone GPS says the car is in (offline map) | High: from the car test | S | Check the clock | [x] |
 | 30 | App shortcut tile in the weather tile's place: one tap back to Zlink (or any app); weather off by default | High: asked for after the car test | S | Tap it with the phone connected | [x] |
+| 31 | Larger sidebar: Sidebar Size setting, 1.5x by default (78 dp buttons), bigger icons | High: asked for after the car test | XS | Tap the radio and music buttons | [x] |
 | - | Offline weather via FM RDS/TMC (upstream roadmap) | - | - | - | [-] |
 
 ## Notes
