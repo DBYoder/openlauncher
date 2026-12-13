@@ -153,6 +153,22 @@ def checkable_near(y):
     return best if best and abs(best[1] - y) < 120 else None
 
 
+def switch_for(label, tries=3):
+    """The switch on the row labelled [label]. A row found at the bottom edge can have its switch cut off, so the
+    list is nudged up a little and searched again."""
+    size = re.search(r"(\d+)x(\d+)", adb("shell", "wm", "size")).groups()
+    w, h = sorted(map(int, size), reverse=True)  # landscape
+    for _ in range(tries):
+        row = find([label])
+        if row:
+            sw = checkable_near(row[1][1])
+            if sw:
+                return sw
+        adb("shell", "input", "swipe", str(w * 2 // 3), str(h * 3 // 4), str(w * 2 // 3), str(h // 2), "300")
+        time.sleep(0.8)
+    return None
+
+
 def wait_gone(label, timeout=10):
     end = time.time() + timeout
     while time.time() < end:
@@ -239,7 +255,7 @@ for _ in range(7):
 row = scroll_to("Simulated Drive", swipes=6)
 if not row:
     fail("Developer options did not appear after tapping the version line 7 times")
-switch = checkable_near(row[1][1])
+switch = switch_for("Simulated Drive")
 if not switch:
     fail("No switch next to Simulated Drive")
 adb("shell", "input", "tap", str(switch[0]), str(switch[1]))
