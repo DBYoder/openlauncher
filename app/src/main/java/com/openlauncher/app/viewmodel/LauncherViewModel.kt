@@ -18,6 +18,8 @@ import com.openlauncher.app.data.activeWidgetIds
 import com.openlauncher.app.data.grid
 import com.openlauncher.app.data.WidgetType
 import com.openlauncher.app.data.chooseShortcutApp
+import com.openlauncher.app.data.DefaultApps
+import com.openlauncher.app.data.InstalledApp
 import com.openlauncher.app.data.withWidgetVisible
 import com.openlauncher.app.data.defaultShortcuts
 import com.openlauncher.app.util.SunriseSunset
@@ -67,6 +69,30 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun startShortcutPicker(slot: Int) {
         _shortcutPickerSlot.value = slot
         _nav.value = NavDestination.APP_LIBRARY
+    }
+
+    /**
+     * Opens a sidebar button. Assigned: its app. A default button (Radio, Music, Phone, Camera, Navigation) not
+     * assigned yet: the head unit's app for it, found by [DefaultApps]. Nothing found, or an empty slot: the app picker.
+     */
+    fun openShortcut(slot: Int) {
+        val shortcut = settings.value.shortcuts.getOrNull(slot) ?: return
+        if (shortcut.packageName.isNotEmpty()) { launchApp(shortcut.packageName); return }
+        val kind = shortcut.defaultIcon
+        if (!shortcut.isDefault || !DefaultApps.supports(kind)) { startShortcutPicker(slot); return }
+        val pm = getApplication<Application>().packageManager
+        val installed = _apps.value.map { InstalledApp(it.packageName, it.appName, it.isSystemApp) }
+        val preferred = if (kind == DefaultShortcutIcon.RADIO) settings.value.radioPackage else ""
+        val pkg = DefaultApps.candidates(kind, installed, preferred).firstOrNull { p ->
+            pm.getLaunchIntentForPackage(p) != null ||
+                pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).setPackage(p), 0).isNotEmpty()
+        }
+        when {
+            pkg == null -> startShortcutPicker(slot)
+            // The MCU radio also needs its tuner started, which the radio controller does
+            kind == DefaultShortcutIcon.RADIO && pkg.startsWith("com.szchoiceway") -> radio.launch()
+            else -> launchApp(pkg)
+        }
     }
 
     fun assignShortcut(slot: Int, app: AppInfo) {

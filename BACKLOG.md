@@ -40,6 +40,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
 | 29 | Clocks follow the time zone GPS says the car is in (offline map) | High: from the car test | S | Check the clock | [x] |
 | 30 | App shortcut tile in the weather tile's place: one tap back to Zlink (or any app); weather off by default | High: asked for after the car test | S | Tap it with the phone connected | [x] |
 | 31 | Larger sidebar: Sidebar Size setting, 1.5x by default (78 dp buttons), bigger icons | High: asked for after the car test | XS | Tap the radio and music buttons | [x] |
+| 32 | Default sidebar buttons find the unit's Radio, Music, Phone, Camera and Navigation apps; empty slots open the picker | High: buttons did nothing until assigned | S | Tap each button | [x] |
 | - | Offline weather via FM RDS/TMC (upstream roadmap) | - | - | - | [-] |
 
 ## Notes
@@ -146,6 +147,10 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
   is installed (found by package or name), else the Android Auto app. Settings saved before it existed get it in
   the weather tile's place once, with weather switched off. Weather is no longer fetched while its widget is off; it
   can still be added from the widget library.
+- **#32 default buttons:** `data/DefaultApps.kt` ranks installed apps for each button: known head unit packages
+  first (szchoiceway, syu, microntek...), then apps whose package or name matches, the unit's built-in apps ahead of
+  downloads. Music skips streaming, Bluetooth and video apps so it opens the USB / local player; Radio skips internet
+  radio. It is worked out on each tap, not saved, so a long-press assignment always wins.
 - **Dropped: RDS weather.** Android has no public API for RDS data; vendor radio apps expose at most the station name
   and radio text; TMC is essentially gone in North America and paid or encrypted elsewhere; RDS does not carry weather
   forecasts. #5 (cached forecast) is the realistic offline improvement.
