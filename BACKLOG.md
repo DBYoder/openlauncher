@@ -28,13 +28,17 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
 | 17 | R8-optimised release APK, same key, published next to the debug APK | High: smoother on a head unit | S | Install, use every screen | [x] |
 | 18 | Export the current trip as GPX | Medium | S | Export after a drive | [x] |
 | 19 | Full settings backup and restore | Medium: survives factory resets | S | Back up, reset, restore | [x] |
-| 20 | Lock editing while driving (10 km/h, unlocks 3 s after stopping) | Medium: safety | S | Drive | [x] |
+| 20 | ~~Lock editing while driving~~ (removed after the car test: it got in the way of media) | - | S | - | [-] |
 | 21 | Stable release to roll back to (promote / rollback workflow) | High: a safe fallback in the car | S | Run it once | [~] |
 | 22 | Emulator smoke test of every build in CI | High: catches R8 and start-up crashes | S | No | [x] |
-| 23 | Simulated drive (developer option) | Medium: test trip and lock parked | S | Try it in the driveway | [x] |
+| 23 | Simulated drive (developer option) | Medium: test trip and speedometer parked | S | Try it in the driveway | [x] |
 | 24 | Measure trip reload; compact the log if slow | Low | XS | No | [x] |
 | 25 | CI actions on current major versions | Low: avoids deprecation breakage | XS | No | [x] |
 | 26 | Check upstream drift, offer fixes upstream | Medium | XS | No | [x] |
+| 27 | Larger text on a 9-inch screen: Text Scale reaches all text, default 1.3x, range up to 2x | High: from the car test | S | Read it while driving | [x] |
+| 28 | Weather offline: save a 7-day hourly forecast and show the hour it covers | High: from the car test | S | Drive without internet | [x] |
+| 29 | Clocks follow the time zone GPS says the car is in (offline map) | High: from the car test | S | Check the clock | [x] |
+| 30 | App shortcut tile in the weather tile's place: one tap back to Zlink (or any app); weather off by default | High: asked for after the car test | S | Tap it with the phone connected | [x] |
 | - | Offline weather via FM RDS/TMC (upstream roadmap) | - | - | - | [-] |
 
 ## Notes
@@ -111,22 +115,36 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
   shrunk and optimised by R8 but keeps names (`-dontobfuscate`) so crash traces stay readable; CI publishes it as
   `openlauncher-trip.apk` and keeps the debug APK as a fallback. GPX export writes one track segment per stretch of
   driving. Backups store every preference with its type and are checked by loading them inside the restore
-  transaction; the wallpaper is not included. The driving lock (`DrivingLock`) needs a GPS fix, so it never locks
-  without one and unlocks if fixes stop for 15 s; it can be switched off in Settings > Vehicle.
+  transaction; the wallpaper is not included.
+- **#20 driving lock, removed (2026-12-13):** it locked edit mode, widget long-press, shortcut edits and Settings above
+  10 km/h. After testing in the car it was taken out: it got in the way of playing and changing media while driving.
 - **#21 stable release:** the `trip-dashboard-stable` workflow (Actions > Run workflow, once it is on `main`) either
   promotes the current `trip-dashboard-latest` build to the `trip-dashboard-stable` release, or rebuilds the stable
   commit with a new version number so it installs over a broken newer build.
 - **#22 smoke test:** after each build an Android 13 emulator installs the release APK, goes through onboarding, Home,
-  Apps and Settings, checks the driving lock with fake GPS and updates to the debug APK. The result goes into the
+  Apps and Settings, runs Simulated Drive and updates to the debug APK. The result goes into the
   release notes; a failure is flagged at the top.
 - **#23 simulated drive:** tap the version line in Settings 7 times; Developer > Simulated Drive plays a 9-minute drive
-  (town, red light, highway) through the speedometer, a running trip and the driving lock, with a banner to stop it.
+  (town, red light, highway) through the speedometer and a running trip, with a banner to stop it.
 - **#24 trip reload:** a week-long trip (250,000 fixes, 15 MB) reloads in ~0.3 s on a desktop JVM after a faster
   parser, ~1-2 s on a head unit. It now loads off the main thread with the trip buttons disabled meanwhile, so no
   compaction. `ReplayCostTest` guards it.
 - **#26 upstream:** as of 2026-12-08 `dw2lam/openlauncher` has not moved since the fork, so nothing to merge.
   Decision (2026-12-08): everything stays in this fork for now; no pull requests to `dw2lam/openlauncher`. The GPS
   fix (b26b7ae) applies to upstream cleanly if that changes.
+- **#27 text:** Text Scale now multiplies every text size (through the font scale), not only the theme's styles; the
+  smallest fixed sizes went up 2 sp. Screenshots at 1024x600 (`home_9in`, `home_9in_text160`, `settings_9in`) check it.
+- **#28 weather offline:** each fetch saves Open-Meteo's 7-day hourly forecast. Offline, the widget shows the forecast
+  for the current hour (labelled FORECAST) while the car is within 150 km of where it was fetched; a live reading under
+  an hour old wins.
+- **#29 time zone:** `assets/tz_grid.bin` (see `tools/tzdata/`) maps a position to its zone with no internet. An app
+  can't set the head unit's own zone (that needs a system permission), so the launcher sets the zone for itself:
+  clock, day/night switching and trip times follow it. It changes only after three lookups in a row agree. The head
+  unit's own clock and other apps still use the system zone; set that in Android Settings > Date & time.
+- **#30 app shortcut:** the APP tile opens the app chosen with its corner button; until one is chosen, Zlink if it
+  is installed (found by package or name), else the Android Auto app. Settings saved before it existed get it in
+  the weather tile's place once, with weather switched off. Weather is no longer fetched while its widget is off; it
+  can still be added from the widget library.
 - **Dropped: RDS weather.** Android has no public API for RDS data; vendor radio apps expose at most the station name
   and radio text; TMC is essentially gone in North America and paid or encrypted elsewhere; RDS does not carry weather
   forecasts. #5 (cached forecast) is the realistic offline improvement.

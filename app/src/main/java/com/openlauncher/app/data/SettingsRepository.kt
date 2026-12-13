@@ -47,6 +47,7 @@ class SettingsRepository(private val context: Context) {
         val SOUNDBOARD_PADS_JSON  = stringPreferencesKey("soundboard_pads_json")
         val VITALS_AS_BARS        = booleanPreferencesKey("vitals_as_bars")
         val SPEEDOMETER_DIGITAL_ONLY = booleanPreferencesKey("speedometer_digital_only")
+        val APP_SHORTCUT_PACKAGE  = stringPreferencesKey("app_shortcut_package")
         val TIME_ZONE_FROM_GPS    = booleanPreferencesKey("time_zone_from_gps")
         val GRADIENT_DIRECTION    = stringPreferencesKey("gradient_direction")
         val USE_CUSTOM_BG_COLOR   = booleanPreferencesKey("use_custom_bg_color")
@@ -62,12 +63,21 @@ class SettingsRepository(private val context: Context) {
             val defaults = AppSettings()
             val shortcuts = prefs[Keys.SHORTCUTS_JSON]?.let { SettingsJson.shortcuts(it) } ?: defaults.shortcuts
 
-            val savedVisible = WidgetType.entries.filterTo(mutableSetOf()) { t ->
+            val storedVisible = WidgetType.entries.filterTo(mutableSetOf()) { t ->
                 prefs[booleanPreferencesKey(t.storageKey)] ?: t.defaultVisible
             }
             val savedCols = prefs[Keys.GRID_COLS]
             val gridSize = GridSize.clamped(savedCols ?: GridSize.DEFAULT.cols, prefs[Keys.GRID_ROWS] ?: GridSize.DEFAULT.rows)
-            val loadedLayout = prefs[Keys.WIDGET_LAYOUT_JSON]?.let { SettingsJson.widgetLayout(it) }
+            val storedLayout = prefs[Keys.WIDGET_LAYOUT_JSON]?.let { SettingsJson.widgetLayout(it) }
+            // Settings from before the app shortcut existed: it takes the weather tile's place
+            val shortcutKeySaved = prefs[booleanPreferencesKey(WidgetType.APP_SHORTCUT.storageKey)] != null
+            val (loadedLayout, savedVisible) = if (storedLayout == null) null to storedVisible else {
+                // Weather counted as on when its key was never saved, as it was on by default then
+                val oldVisible = if (prefs[booleanPreferencesKey(WidgetType.WEATHER.storageKey)] == null)
+                    storedVisible + WidgetType.WEATHER else storedVisible
+                val (l, v) = swapWeatherForAppShortcut(storedLayout, oldVisible, shortcutKeySaved)
+                l to (if (l === storedLayout) storedVisible else v.toMutableSet())
+            }
             // Migrate: the very old 2×2 layout has no widget with gridX≥2 — replace with the 3×2 default. Only for
             // settings saved before the grid size existed: on a chosen 2-column grid that layout is normal.
             val legacy2x2 = savedCols == null && loadedLayout != null && loadedLayout.none { it.gridX >= 2 }
@@ -97,6 +107,7 @@ class SettingsRepository(private val context: Context) {
                 widgetLayout   = widgets,
                 carPlayPackage      = prefs[Keys.CAR_PLAY_PACKAGE]      ?: defaults.carPlayPackage,
                 androidAutoPackage  = prefs[Keys.ANDROID_AUTO_PACKAGE]  ?: defaults.androidAutoPackage,
+                appShortcutPackage  = prefs[Keys.APP_SHORTCUT_PACKAGE]  ?: defaults.appShortcutPackage,
                 useGradient      = prefs[Keys.USE_GRADIENT]        ?: defaults.useGradient,
                 gradientEndColor = prefs[Keys.GRADIENT_END_COLOR]  ?: defaults.gradientEndColor,
                 wallpaperDim     = prefs[Keys.WALLPAPER_DIM]       ?: defaults.wallpaperDim,
@@ -151,6 +162,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.GRID_ROWS]          = s.gridSize.rows
             prefs[Keys.CAR_PLAY_PACKAGE]      = s.carPlayPackage
             prefs[Keys.ANDROID_AUTO_PACKAGE]  = s.androidAutoPackage
+            prefs[Keys.APP_SHORTCUT_PACKAGE]  = s.appShortcutPackage
             prefs[Keys.USE_GRADIENT]       = s.useGradient
             prefs[Keys.GRADIENT_END_COLOR] = s.gradientEndColor
             prefs[Keys.WALLPAPER_DIM]      = s.wallpaperDim

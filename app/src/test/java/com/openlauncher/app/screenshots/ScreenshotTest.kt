@@ -86,6 +86,27 @@ abstract class ScreenshotTest {
         )
     }
 
+    /** Stands in for Zlink's icon: Robolectric has no installed apps. */
+    private val zlink = com.openlauncher.app.model.AppInfo(
+        "com.zjinnova.zlink", "Zlink",
+        android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(0xFF2E7D32.toInt())
+        }
+    )
+
+    @Test fun appShortcut() = shootEach("app_shortcut", cellW, cellH) { _ ->
+        com.openlauncher.app.ui.widget.AppShortcutWidget(
+            app = zlink, accent = accent, isEditing = false, onLaunch = {}, onChoose = {}, modifier = Modifier.fillMaxSize()
+        )
+    }
+
+    @Test fun appShortcutUnset() = shootEach("app_shortcut_unset", cellW, cellH) { _ ->
+        com.openlauncher.app.ui.widget.AppShortcutWidget(
+            app = null, accent = accent, isEditing = false, onLaunch = {}, onChoose = {}, modifier = Modifier.fillMaxSize()
+        )
+    }
+
     @Test fun speedometer() = shootEach("speedometer", cellW, cellH) { day ->
         SpeedometerWidget(location = moving, isMetric = false, accent = accent, isDayMode = day, modifier = Modifier.fillMaxSize())
     }
@@ -135,10 +156,10 @@ abstract class ScreenshotTest {
     @Test fun homeWide5x2() = shootEach("home_5x2", 1280.dp, 720.dp) { day ->
         val settings = AppSettings(
             gridSize = GridSize(5, 2),
-            visibleWidgets = setOf(WidgetType.CLOCK, WidgetType.WEATHER, WidgetType.NOW_PLAYING, WidgetType.TELEMETRY,
+            visibleWidgets = setOf(WidgetType.CLOCK, WidgetType.APP_SHORTCUT, WidgetType.NOW_PLAYING, WidgetType.TELEMETRY,
                 WidgetType.SPEEDOMETER, WidgetType.TRIP_TRACKER),
             widgetLayout = listOf(
-                WidgetConfig("CLOCK", 0, 0), WidgetConfig("WEATHER", 1, 0), WidgetConfig("TELEMETRY", 4, 0, spanY = 2),
+                WidgetConfig("CLOCK", 0, 0), WidgetConfig("APP_SHORTCUT", 1, 0), WidgetConfig("TELEMETRY", 4, 0, spanY = 2),
                 WidgetConfig("SPEEDOMETER", 0, 1), WidgetConfig("NOW_PLAYING", 1, 1, spanX = 3),
                 WidgetConfig("TRIP_TRACKER", 2, 0, spanX = 2),
             ),
@@ -164,7 +185,7 @@ abstract class ScreenshotTest {
                 onAssignCarPlay = {}, onAssignAndroidAuto = {}, onClearCarPlay = {}, onClearAndroidAuto = {},
                 onAssignPip = {}, onClearPip = {}, onLaunchPip = {}, onTapNowPlaying = {},
                 onUpdateWidget = { _, _, _ -> }, onMoveWidget = { _, _, _ -> }, onAddWidget = {}, onRemoveWidget = {},
-                onSetClockStyle = {}, modifier = Modifier.weight(1f).fillMaxHeight()
+                onSetClockStyle = {}, appShortcut = zlink, modifier = Modifier.weight(1f).fillMaxHeight()
             )
         }
     }

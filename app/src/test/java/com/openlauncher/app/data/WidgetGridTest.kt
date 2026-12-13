@@ -32,9 +32,9 @@ class WidgetGridTest {
 
     private fun List<WidgetConfig>.of(id: String) = first { it.id == id }
 
-    // Default layout: CLOCK (0,0) WEATHER (1,0) TELEMETRY (2,0) 1x2, NOW_PLAYING (0,1) 2x1: the grid is full.
+    // Default layout: CLOCK (0,0) APP_SHORTCUT (1,0) TELEMETRY (2,0) 1x2, NOW_PLAYING (0,1) 2x1: the grid is full.
     private val defaults = defaultWidgetLayout()
-    private val defaultIds = setOf("CLOCK", "WEATHER", "TELEMETRY", "NOW_PLAYING")
+    private val defaultIds = setOf("CLOCK", "APP_SHORTCUT", "TELEMETRY", "NOW_PLAYING")
 
     @Test fun defaultLayoutIsValidAndFull() {
         assertValid(defaults, defaultIds)
@@ -55,8 +55,39 @@ class WidgetGridTest {
             "CLOCK" to "show_clock", "WEATHER" to "show_weather", "NOW_PLAYING" to "show_now_playing",
             "TELEMETRY" to "show_telemetry", "ALTIMETER" to "show_altimeter", "SPEEDOMETER" to "show_speedometer",
             "VITALS" to "show_vitals", "TRIP_TRACKER" to "show_trip_tracker", "SOUNDBOARD" to "show_soundboard",
+            "APP_SHORTCUT" to "show_app_shortcut",
         )
         assertEquals(expected, WidgetType.entries.associate { it.id to it.storageKey })
+    }
+
+    @Test fun appShortcutTakesTheWeatherTileOnce() {
+        val old = listOf(
+            WidgetConfig("CLOCK", 0, 0), WidgetConfig("WEATHER", 1, 0),
+            WidgetConfig("TELEMETRY", 2, 0, spanY = 2), WidgetConfig("NOW_PLAYING", 0, 1, spanX = 2),
+        )
+        val oldVisible = setOf(WidgetType.CLOCK, WidgetType.WEATHER, WidgetType.TELEMETRY, WidgetType.NOW_PLAYING)
+        val (layout, visible) = swapWeatherForAppShortcut(old, oldVisible, shortcutKeySaved = false)
+        assertEquals(WidgetConfig("APP_SHORTCUT", 1, 0), layout.of("APP_SHORTCUT"))
+        assertTrue(layout.none { it.id == "WEATHER" })
+        assertEquals(setOf(WidgetType.CLOCK, WidgetType.APP_SHORTCUT, WidgetType.TELEMETRY, WidgetType.NOW_PLAYING), visible)
+
+        // Saved since (the user may have put weather back): left alone
+        assertEquals(old to oldVisible, swapWeatherForAppShortcut(old, oldVisible, shortcutKeySaved = true))
+        // Weather was off: nothing to swap
+        val noWeather = oldVisible - WidgetType.WEATHER
+        assertEquals(old to noWeather, swapWeatherForAppShortcut(old, noWeather, shortcutKeySaved = false))
+    }
+
+    @Test fun shortcutAppPrefersTheChoiceThenZlinkThenAndroidAuto() {
+        val installed = listOf("com.spotify.music" to "Spotify", "com.zjinnova.zlink" to "ZLINK", "com.car.aa" to "Car AA")
+        assertEquals("com.spotify.music", chooseShortcutApp("com.spotify.music", "com.car.aa", installed))
+        assertEquals("com.zjinnova.zlink", chooseShortcutApp("", "com.car.aa", installed))
+        assertEquals("com.zjinnova.zlink", chooseShortcutApp("com.uninstalled", "", installed))
+        // Found by its name when the package is something else
+        assertEquals("cn.vendor.link", chooseShortcutApp("", "", listOf("cn.vendor.link" to "Z-Link")))
+        val noZlink = installed.filter { !it.first.contains("zlink") }
+        assertEquals("com.car.aa", chooseShortcutApp("", "com.car.aa", noZlink))
+        assertNull(chooseShortcutApp("", "", noZlink))
     }
 
     @Test fun moveIntoOccupiedCellPushesTheOccupant() {

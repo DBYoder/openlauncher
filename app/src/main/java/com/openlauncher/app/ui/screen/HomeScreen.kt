@@ -55,6 +55,7 @@ private val WIDGET_RADIUS = RoundedCornerShape(0.dp)
 private fun WidgetType.icon(): ImageVector = when (this) {
     WidgetType.CLOCK        -> Icons.Default.AccessTime
     WidgetType.WEATHER      -> Icons.Default.Cloud
+    WidgetType.APP_SHORTCUT -> Icons.Default.TouchApp
     WidgetType.NOW_PLAYING  -> Icons.Default.MusicNote
     WidgetType.TELEMETRY    -> Icons.Default.Explore
     WidgetType.ALTIMETER    -> Icons.Default.FlightTakeoff
@@ -104,6 +105,9 @@ fun HomeScreen(
     onRadioSwitchAm: () -> Unit = {},
     onRadioTune: (band: String, freq: Float) -> Unit = { _, _ -> },
     onAssignRadio: () -> Unit = {},
+    appShortcut: com.openlauncher.app.model.AppInfo? = null,
+    onLaunchAppShortcut: () -> Unit = {},
+    onChooseAppShortcut: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val accent       = Color(settings.accentColor)
@@ -360,6 +364,14 @@ fun HomeScreen(
                             metric     = settings.unitSystem.name == "METRIC",
                             isDayMode  = isDayMode,
                             modifier   = Modifier.fillMaxSize()
+                        )
+                        WidgetType.APP_SHORTCUT -> com.openlauncher.app.ui.widget.AppShortcutWidget(
+                            app       = appShortcut,
+                            accent    = accent,
+                            isEditing = editMode,
+                            onLaunch  = onLaunchAppShortcut,
+                            onChoose  = onChooseAppShortcut,
+                            modifier  = Modifier.fillMaxSize()
                         )
                         WidgetType.NOW_PLAYING -> NowPlayingWidget(
                             state               = nowPlaying,

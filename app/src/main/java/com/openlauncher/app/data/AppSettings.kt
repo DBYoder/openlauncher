@@ -71,6 +71,8 @@ data class AppSettings(
     val widgetLayout: List<WidgetConfig> = defaultWidgetLayout(),
     val carPlayPackage: String = "",
     val androidAutoPackage: String = "",
+    // App the APP shortcut tile opens; empty = Zlink if installed, else the Android Auto app
+    val appShortcutPackage: String = "",
     val useGradient: Boolean = false,
     val gradientEndColor: Int = Color.Black.toArgb(),
     val wallpaperDim: Float = 0.55f,

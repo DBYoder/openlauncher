@@ -28,6 +28,7 @@ class WeatherController(
     private val scope: CoroutineScope,
     private val location: StateFlow<LocationData?>,
     private val minuteTicker: Flow<Unit>,
+    private val enabled: () -> Boolean = { true },
 ) {
     private val prefs = app.getSharedPreferences("weather_cache", Context.MODE_PRIVATE)
     private var cached: CachedWeather? = CachedWeather.decode(prefs.getString("last", null))
@@ -97,7 +98,7 @@ class WeatherController(
             merge(location.filterNotNull(), minuteTicker.mapNotNull { location.value }).collect { loc ->
                 refresh(loc.latitude, loc.longitude)
                 val now = System.currentTimeMillis()
-                if (now >= nextFetchMs && job?.isActive != true) {
+                if (enabled() && now >= nextFetchMs && job?.isActive != true) {
                     nextFetchMs = now + 2 * 60 * 1_000L
                     job = launch {
                         if (fetchNow(loc.latitude, loc.longitude))

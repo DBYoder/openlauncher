@@ -28,7 +28,7 @@ data class WidgetConfig(
 
 fun defaultWidgetLayout() = listOf(
     WidgetConfig("CLOCK",       gridX = 0, gridY = 0, spanX = 1, spanY = 1),
-    WidgetConfig("WEATHER",     gridX = 1, gridY = 0, spanX = 1, spanY = 1),
+    WidgetConfig("APP_SHORTCUT", gridX = 1, gridY = 0, spanX = 1, spanY = 1),
     WidgetConfig("TELEMETRY",   gridX = 2, gridY = 0, spanX = 1, spanY = 2),
     WidgetConfig("NOW_PLAYING", gridX = 0, gridY = 1, spanX = 2, spanY = 1)
 )
@@ -49,7 +49,8 @@ enum class WidgetType(
     val defaultVisible: Boolean,
 ) {
     CLOCK("CLOCK", "CLOCK", "CLOCK", "Time & date", "show_clock", true),
-    WEATHER("WEATHER", "WEATHER", "WEATHER", "Current conditions", "show_weather", true),
+    WEATHER("WEATHER", "WEATHER", "WEATHER", "Current conditions (needs internet)", "show_weather", false),
+    APP_SHORTCUT("APP_SHORTCUT", "APP", "APP", "One tap back to an app, e.g. Zlink", "show_app_shortcut", true),
     NOW_PLAYING("NOW_PLAYING", "NOW PLAYING", "NOW PLAYING", "Media controls", "show_now_playing", true),
     TELEMETRY("TELEMETRY", "COMPASS", "COMPASS", "Speed & heading", "show_telemetry", true),
     ALTIMETER("ALTIMETER", "ALTIMETER", "ALTIMETER", "Roll, pitch & altitude", "show_altimeter", false),
@@ -63,6 +64,36 @@ enum class WidgetType(
         fun fromId(id: String): WidgetType? = byId[id]
         val defaultVisibleSet: Set<WidgetType> = entries.filter { it.defaultVisible }.toSet()
     }
+}
+
+/**
+ * One-time swap for settings saved before [WidgetType.APP_SHORTCUT] existed ([shortcutKeySaved] false): the app
+ * shortcut takes the weather tile's place and weather is switched off. Otherwise returns the input unchanged.
+ */
+fun swapWeatherForAppShortcut(
+    layout: List<WidgetConfig>,
+    visible: Set<WidgetType>,
+    shortcutKeySaved: Boolean
+): Pair<List<WidgetConfig>, Set<WidgetType>> {
+    if (shortcutKeySaved || layout.any { it.id == WidgetType.APP_SHORTCUT.id }) return layout to visible
+    val weather = layout.indexOfFirst { it.id == WidgetType.WEATHER.id && it.enabled }
+    if (weather < 0 || WidgetType.WEATHER !in visible) return layout to visible
+    val swapped = layout.toMutableList().also { it[weather] = it[weather].copy(id = WidgetType.APP_SHORTCUT.id) }
+    return swapped to (visible - WidgetType.WEATHER + WidgetType.APP_SHORTCUT)
+}
+
+/**
+ * The app the shortcut tile opens: the one chosen, else Zlink if installed (the phone-mirroring app many head units
+ * use for Android Auto and CarPlay), else the app assigned to Android Auto. [installed] is (package, label).
+ */
+fun chooseShortcutApp(chosen: String, androidAuto: String, installed: List<Pair<String, String>>): String? {
+    val packages = installed.map { it.first }.toSet()
+    if (chosen.isNotEmpty() && chosen in packages) return chosen
+    installed.firstOrNull { (pkg, label) ->
+        pkg.contains("zlink", ignoreCase = true) || label.replace("-", "").replace(" ", "").contains("zlink", ignoreCase = true)
+    }?.let { return it.first }
+    if (androidAuto.isNotEmpty() && androidAuto in packages) return androidAuto
+    return null
 }
 
 /** What [WidgetGrid.fit] made of a layout: the fitted layout, and the visible widgets there was no room for. */

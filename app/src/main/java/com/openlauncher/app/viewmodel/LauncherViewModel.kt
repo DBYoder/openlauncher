@@ -17,6 +17,7 @@ import com.openlauncher.app.data.SoundPadConfig
 import com.openlauncher.app.data.activeWidgetIds
 import com.openlauncher.app.data.grid
 import com.openlauncher.app.data.WidgetType
+import com.openlauncher.app.data.chooseShortcutApp
 import com.openlauncher.app.data.withWidgetVisible
 import com.openlauncher.app.data.defaultShortcuts
 import com.openlauncher.app.util.SunriseSunset
@@ -111,7 +112,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     // ── CarPlay / Android Auto picker ─────────────────────────────────────────
-    enum class AppPickerTarget { CARPLAY, ANDROID_AUTO, PIP, RADIO }
+    enum class AppPickerTarget { CARPLAY, ANDROID_AUTO, PIP, RADIO, APP_SHORTCUT }
 
     private val _appPickerTarget = MutableStateFlow<AppPickerTarget?>(null)
     val carPlayPickerActive: StateFlow<Boolean> = MutableStateFlow(false) // kept for compat
@@ -132,6 +133,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         _nav.value = NavDestination.APP_LIBRARY
     }
 
+    fun startAppShortcutPicker() {
+        _appPickerTarget.value = AppPickerTarget.APP_SHORTCUT
+        _nav.value = NavDestination.APP_LIBRARY
+    }
+
     fun startRadioPicker() {
         _appPickerTarget.value = AppPickerTarget.RADIO
         _nav.value = NavDestination.APP_LIBRARY
@@ -143,6 +149,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             AppPickerTarget.ANDROID_AUTO -> updateSettings { copy(androidAutoPackage = app.packageName) }
             AppPickerTarget.PIP          -> updateSettings { copy(pipAppPackage = app.packageName) }
             AppPickerTarget.RADIO        -> updateSettings { copy(radioPackage = app.packageName) }
+            AppPickerTarget.APP_SHORTCUT -> updateSettings { copy(appShortcutPackage = app.packageName) }
             null -> {}
         }
         _appPickerTarget.value = null
@@ -231,6 +238,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /** The app the APP shortcut tile opens (see [chooseShortcutApp]), or null when none is chosen or found. */
+    val appShortcut: StateFlow<AppInfo?> = combine(settings, apps) { s, list ->
+        chooseShortcutApp(s.appShortcutPackage, s.androidAutoPackage, list.map { it.packageName to it.appName })
+            ?.let { pkg -> list.firstOrNull { it.packageName == pkg } }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     fun launchApp(packageName: String) {
         val app = getApplication<Application>()
         val pm  = app.packageManager
@@ -305,7 +318,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     // ── Weather ───────────────────────────────────────────────────────────────
     // Declared after minuteTicker: properties initialise in order.
-    private val weatherController = WeatherController(application, viewModelScope, locationMgr.location, minuteTicker)
+    // Fetches only while the weather widget is switched on: no data use for a widget that isn't shown
+    private val weatherController = WeatherController(application, viewModelScope, locationMgr.location, minuteTicker) {
+        WidgetType.WEATHER in settings.value.visibleWidgets
+    }
     val weather: StateFlow<WeatherState?> = weatherController.weather
     val weatherError: StateFlow<String?> = weatherController.error
 
