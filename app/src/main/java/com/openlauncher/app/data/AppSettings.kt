@@ -60,6 +60,8 @@ data class AppSettings(
     val textScale: Float = 1.3f,
     val uiScale: Float = 1.0f,
     val clockStyle: ClockStyle = ClockStyle.DIGITAL,
+    // Clocks follow the time zone GPS says the car is in, not the head unit's own setting
+    val timeZoneFromGps: Boolean = true,
     val unitSystem: UnitSystem = UnitSystem.METRIC,
     val appFont: AppFont = AppFont.JETBRAINS_MONO,
     // Which widgets are switched on (each still saved under its old show_* key; see WidgetType.storageKey)

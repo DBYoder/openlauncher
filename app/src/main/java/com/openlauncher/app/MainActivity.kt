@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
             val isDayModeVM by vm.isDayMode.collectAsStateWithLifecycle()
             val hardwareRadio by vm.hardwareRadio.collectAsStateWithLifecycle()
             val simulatingDrive by vm.simulatingDrive.collectAsStateWithLifecycle()
+            val gpsTimeZone by vm.gpsTimeZone.collectAsStateWithLifecycle()
             val systemIsDark = isSystemInDarkTheme()
             val isDayMode = if (settings.dayNightMode == DayNightMode.SYSTEM) !systemIsDark else isDayModeVM
             val pickerSlot      by vm.shortcutPickerSlot.collectAsStateWithLifecycle()
@@ -263,7 +264,8 @@ class MainActivity : ComponentActivity() {
                                         onUpdate = { block -> vm.updateSettings(block) },
                                         onReset  = { vm.resetSettings() },
                                         simulatingDrive = simulatingDrive,
-                                        onSimulatedDrive = { on -> if (on) vm.startSimulatedDrive() else vm.stopSimulatedDrive() }
+                                        onSimulatedDrive = { on -> if (on) vm.startSimulatedDrive() else vm.stopSimulatedDrive() },
+                                        gpsTimeZone = gpsTimeZone
                                     )
                                 }
                             }

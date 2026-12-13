@@ -73,6 +73,7 @@ fun SettingsScreen(
     onReset: () -> Unit,
     simulatingDrive: Boolean = false,
     onSimulatedDrive: (Boolean) -> Unit = {},
+    gpsTimeZone: String? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -859,6 +860,20 @@ fun SettingsScreen(
 
         // ── GPS & Calibration ───────────────────────────────────────────────
         SettingsSection("GPS & Calibration") {
+            SettingsRow(
+                label    = "Time Zone From GPS",
+                sublabel = timeZoneSummary(settings.timeZoneFromGps, gpsTimeZone),
+                icon     = Icons.Default.Schedule
+            ) {
+                Switch(
+                    checked         = settings.timeZoneFromGps,
+                    onCheckedChange = { on -> onUpdate { copy(timeZoneFromGps = on) } },
+                    colors          = switchColors(accent)
+                )
+            }
+
+            SettingsDivider()
+
             var calibrationStatus by remember { mutableStateOf<String?>(null) }
             val coroutineScope = rememberCoroutineScope()
             var isCalibratingCompass by remember { mutableStateOf(false) }
@@ -1422,4 +1437,21 @@ private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
         out.write(buffer, 0, n)
     }
     return out.toByteArray()
+}
+
+/** e.g. "Central Standard Time (UTC-6), from GPS. Works offline." */
+private fun timeZoneSummary(fromGps: Boolean, gpsZone: String?): String {
+    fun describe(tz: java.util.TimeZone): String {
+        val now = System.currentTimeMillis()
+        val name = tz.getDisplayName(tz.inDaylightTime(java.util.Date(now)), java.util.TimeZone.LONG, java.util.Locale.getDefault())
+        val mins = tz.getOffset(now) / 60_000
+        val offset = "UTC" + (if (mins < 0) "-" else "+") + (kotlin.math.abs(mins) / 60) +
+            (if (mins % 60 != 0) ":%02d".format(kotlin.math.abs(mins) % 60) else "")
+        return "$name ($offset)"
+    }
+    return when {
+        !fromGps -> "Off: clocks use the head unit's zone, set in Android Settings > Date & time"
+        gpsZone == null -> "Waiting for a GPS fix. Works offline."
+        else -> describe(java.util.TimeZone.getTimeZone(gpsZone)) + ", from GPS. Works offline."
+    }
 }

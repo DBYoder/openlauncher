@@ -312,6 +312,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun fetchWeather(lat: Double, lon: Double, @Suppress("UNUSED_PARAMETER") metric: Boolean) =
         weatherController.fetch(lat, lon)
 
+    // ── Time zone from GPS ────────────────────────────────────────────────────
+    private val timeZoneController = TimeZoneController(
+        application, viewModelScope, locationMgr.location, settings.map { it.timeZoneFromGps }
+    )
+    /** The zone GPS says the car is in, or null before the first fix. */
+    val gpsTimeZone: StateFlow<String?> = timeZoneController.zone
+
     // ── Connectivity ──────────────────────────────────────────────────────────
     private val _isWifi = MutableStateFlow(false)
     private val _isData = MutableStateFlow(false)
@@ -372,6 +379,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         refreshConnectivity()
         radio.start()
         weatherController.start()
+        timeZoneController.start()
         followSimulatedDrive()
     }
 }

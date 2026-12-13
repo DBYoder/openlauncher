@@ -47,6 +47,7 @@ class SettingsRepository(private val context: Context) {
         val SOUNDBOARD_PADS_JSON  = stringPreferencesKey("soundboard_pads_json")
         val VITALS_AS_BARS        = booleanPreferencesKey("vitals_as_bars")
         val SPEEDOMETER_DIGITAL_ONLY = booleanPreferencesKey("speedometer_digital_only")
+        val TIME_ZONE_FROM_GPS    = booleanPreferencesKey("time_zone_from_gps")
         val GRADIENT_DIRECTION    = stringPreferencesKey("gradient_direction")
         val USE_CUSTOM_BG_COLOR   = booleanPreferencesKey("use_custom_bg_color")
         val NIGHT_COLORS          = stringPreferencesKey("color_roles_night")
@@ -111,6 +112,7 @@ class SettingsRepository(private val context: Context) {
                 soundboardPads   = prefs[Keys.SOUNDBOARD_PADS_JSON]?.let { SettingsJson.soundPads(it) } ?: defaults.soundboardPads,
                 vitalsAsBars     = prefs[Keys.VITALS_AS_BARS] ?: defaults.vitalsAsBars,
                 speedometerDigitalOnly = prefs[Keys.SPEEDOMETER_DIGITAL_ONLY] ?: defaults.speedometerDigitalOnly,
+                timeZoneFromGps = prefs[Keys.TIME_ZONE_FROM_GPS] ?: defaults.timeZoneFromGps,
                 gradientDirection = prefs[Keys.GRADIENT_DIRECTION]?.let { runCatching { GradientDirection.valueOf(it) }.getOrNull() } ?: defaults.gradientDirection,
                 useCustomBackgroundColor = prefs[Keys.USE_CUSTOM_BG_COLOR] ?: defaults.useCustomBackgroundColor,
                 nightColors      = ColorOverrides.decode(prefs[Keys.NIGHT_COLORS]),
@@ -163,6 +165,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.SOUNDBOARD_PADS_JSON] = SettingsJson.toJson(s.soundboardPads)
             prefs[Keys.VITALS_AS_BARS]     = s.vitalsAsBars
             prefs[Keys.SPEEDOMETER_DIGITAL_ONLY] = s.speedometerDigitalOnly
+            prefs[Keys.TIME_ZONE_FROM_GPS] = s.timeZoneFromGps
             prefs[Keys.GRADIENT_DIRECTION] = s.gradientDirection.name
             prefs[Keys.USE_CUSTOM_BG_COLOR] = s.useCustomBackgroundColor
             prefs[Keys.NIGHT_COLORS]       = ColorOverrides.encode(s.nightColors)
