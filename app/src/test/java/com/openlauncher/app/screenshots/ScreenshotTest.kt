@@ -118,7 +118,7 @@ abstract class ScreenshotTest {
     private val npW = 600.dp
     private val npH = 265.dp
 
-    @Test fun nowPlaying() = shootEach("now_playing", npW, npH) { day ->
+    @Test fun nowPlaying9inch() = shootEach("now_playing_9in", npW, npH) { day ->
         NowPlaying(NowPlayingState("Night Drive", "Open Road", albumArt = null, isPlaying = true, controller = null), null, day)
     }
 
