@@ -80,7 +80,8 @@ data class AppSettings(
     val wallpaperDim: Float = 0.55f,
     val sidebarPosition: SidebarPosition = SidebarPosition.LEFT,
     val bottomBarShortcutsRight: Boolean = false,
-    val dayNightMode: DayNightMode = DayNightMode.DARK,
+    // Light theme by day, dark at night, from GPS position and the time (see SunriseSunset)
+    val dayNightMode: DayNightMode = DayNightMode.AUTO,
     val showPip: Boolean = false,
     val pipAppPackage: String = "",
     // Head unit's radio app — mirrored & controlled via its MediaSession

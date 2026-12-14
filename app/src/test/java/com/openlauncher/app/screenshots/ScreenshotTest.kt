@@ -107,6 +107,29 @@ abstract class ScreenshotTest {
         )
     }
 
+    @Composable private fun NowPlaying(state: NowPlayingState?, radio: com.openlauncher.app.model.HardwareRadioState?, day: Boolean) =
+        com.openlauncher.app.ui.widget.NowPlayingWidget(
+            state = state, accent = accent, carPlayPackage = "", androidAutoPackage = "",
+            onPlayPause = {}, onNext = {}, onPrev = {}, onLaunchCarPlay = {}, onLaunchAndroidAuto = {}, onTapToOpenApp = {},
+            modifier = Modifier.fillMaxSize(), isDayMode = day, hardwareRadio = radio
+        )
+
+    /** The Now Playing tile at its default 2x1 size on a 9-inch (1024x600) screen. */
+    private val npW = 600.dp
+    private val npH = 265.dp
+
+    @Test fun nowPlaying() = shootEach("now_playing", npW, npH) { day ->
+        NowPlaying(NowPlayingState("Night Drive", "Open Road", albumArt = null, isPlaying = true, controller = null), null, day)
+    }
+
+    @Test fun radioTunable() = shootEach("radio_mcu", npW, npH) { day ->
+        NowPlaying(null, com.openlauncher.app.model.HardwareRadioState("FM1", "98.10", "WXYZ", canTune = true), day)
+    }
+
+    @Test fun radioSession() = shootEach("radio_session", npW, npH) { day ->
+        NowPlaying(null, com.openlauncher.app.model.HardwareRadioState("FM", "101.9", "Classic Rock"), day)
+    }
+
     @Test fun speedometer() = shootEach("speedometer", cellW, cellH) { day ->
         SpeedometerWidget(location = moving, isMetric = false, accent = accent, isDayMode = day, modifier = Modifier.fillMaxSize())
     }

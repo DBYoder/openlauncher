@@ -5,15 +5,15 @@ import kotlin.math.*
 
 object SunriseSunset {
 
-    fun isDay(lat: Double, lon: Double): Boolean {
-        val (rise, set) = localMinutes(lat, lon)
-        val cal = Calendar.getInstance()
+    /** True between sunrise and sunset at this position, at the time in [cal] (default: now, in the app's zone). */
+    fun isDay(lat: Double, lon: Double, cal: Calendar = Calendar.getInstance()): Boolean {
+        val (rise, set) = localMinutes(lat, lon, cal)
         val now = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
         return if (rise < set) now in rise..set else now >= rise || now <= set
     }
 
-    fun localMinutes(lat: Double, lon: Double): Pair<Int, Int> {
-        val cal = Calendar.getInstance()
+    /** Sunrise and sunset as minutes after local midnight, for the day and zone of [cal]. */
+    fun localMinutes(lat: Double, lon: Double, cal: Calendar = Calendar.getInstance()): Pair<Int, Int> {
         val day = cal.get(Calendar.DAY_OF_YEAR)
         val lngHour = lon / 15.0
         val riseUtc = compute(day, lngHour, lat, rising = true)

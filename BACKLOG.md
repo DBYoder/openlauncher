@@ -41,6 +41,8 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
 | 30 | App shortcut tile in the weather tile's place: one tap back to Zlink (or any app); weather off by default | High: asked for after the car test | S | Tap it with the phone connected | [x] |
 | 31 | Larger sidebar: Sidebar Size setting, 1.5x by default (78 dp buttons), bigger icons | High: asked for after the car test | XS | Tap the radio and music buttons | [x] |
 | 32 | Default sidebar buttons find the unit's Radio, Music, Phone, Camera and Navigation apps; empty slots open the picker | High: buttons did nothing until assigned | S | Tap each button | [x] |
+| 33 | Larger Now Playing and radio controls (64-68 dp media buttons, 48 dp radio buttons) | High: small targets while driving | XS | Skip a song, seek a station | [x] |
+| 34 | Sunrise / sunset day-night switching by default | Medium: readable in daylight, dim at night | XS | Watch it switch at dusk | [x] |
 | - | Offline weather via FM RDS/TMC (upstream roadmap) | - | - | - | [-] |
 
 ## Notes
@@ -151,6 +153,9 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
   first (szchoiceway, syu, microntek...), then apps whose package or name matches, the unit's built-in apps ahead of
   downloads. Music skips streaming, Bluetooth and video apps so it opens the USB / local player; Radio skips internet
   radio. It is worked out on each tap, not saved, so a long-press assignment always wins.
+- **#34 day/night:** Display Mode defaults to Sunrise / sunset (light theme by day, dark at night) from the GPS position
+  and the GPS time zone, checked every minute. Settings saved while Always dark was the default are moved to it once
+  (marker key `day_night_auto_default`); choosing Always dark afterwards sticks. `SunriseSunsetTest` checks the times.
 - **Dropped: RDS weather.** Android has no public API for RDS data; vendor radio apps expose at most the station name
   and radio text; TMC is essentially gone in North America and paid or encrypted elsewhere; RDS does not carry weather
   forecasts. #5 (cached forecast) is the realistic offline improvement.
