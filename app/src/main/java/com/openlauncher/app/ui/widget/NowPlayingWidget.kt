@@ -279,9 +279,10 @@ private fun RadioDeck(
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // ── Row 1: band (chips when switchable, read-only chip otherwise) + power
+        // ── Row 1: band (chips when switchable, read-only chip otherwise) + power.
+        // The end padding keeps the power button clear of the floating source menu.
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(end = 36.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -703,27 +704,27 @@ private fun StandardMinimalPlayer(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        IconButton(onClick = { if (!isEditing) onPrev() }, modifier = Modifier.size(64.dp)) {
-                            Icon(Icons.Default.SkipPrevious, "Prev", tint = currentIconColor, modifier = Modifier.size(40.dp))
+                        IconButton(onClick = { if (!isEditing) onPrev() }, modifier = Modifier.size(80.dp)) {
+                            Icon(Icons.Default.SkipPrevious, "Prev", tint = currentIconColor, modifier = Modifier.size(64.dp))
                         }
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .size(68.dp)
+                                .size(76.dp)
                                 .clip(CircleShape)
                                 .background(currentPlayBgColor)
                         ) {
-                            IconButton(onClick = { if (!isEditing) onPlayPause() }, modifier = Modifier.size(68.dp)) {
+                            IconButton(onClick = { if (!isEditing) onPlayPause() }, modifier = Modifier.size(76.dp)) {
                                 Icon(
                                     imageVector = if (nonNullState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                                     contentDescription = if (nonNullState.isPlaying) "Pause" else "Play",
                                     tint = currentPlayIconColor,
-                                    modifier = Modifier.size(38.dp)
+                                    modifier = Modifier.size(48.dp)
                                 )
                             }
                         }
-                        IconButton(onClick = { if (!isEditing) onNext() }, modifier = Modifier.size(64.dp)) {
-                            Icon(Icons.Default.SkipNext, "Next", tint = currentIconColor, modifier = Modifier.size(40.dp))
+                        IconButton(onClick = { if (!isEditing) onNext() }, modifier = Modifier.size(80.dp)) {
+                            Icon(Icons.Default.SkipNext, "Next", tint = currentIconColor, modifier = Modifier.size(64.dp))
                         }
                     }
                 }
