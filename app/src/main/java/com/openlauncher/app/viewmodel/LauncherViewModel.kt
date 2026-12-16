@@ -342,6 +342,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /** Hands the trip its "skip the time the unit is off" setting, once the saved settings have loaded. */
+    private fun followTripSettings() {
+        viewModelScope.launch {
+            settingsRepo.settingsFlow.map { it.tripAutoPause }.distinctUntilChanged()
+                .collect { com.openlauncher.app.trip.TripStore.setAutoPause(it) }
+        }
+    }
+
     // ── Weather ───────────────────────────────────────────────────────────────
     // Declared after minuteTicker: properties initialise in order.
     // Fetches only while the weather widget is switched on: no data use for a widget that isn't shown
@@ -423,5 +431,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         weatherController.start()
         timeZoneController.start()
         followSimulatedDrive()
+        followTripSettings()
     }
 }

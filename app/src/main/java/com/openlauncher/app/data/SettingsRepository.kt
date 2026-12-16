@@ -52,6 +52,7 @@ class SettingsRepository(private val context: Context) {
         val SPEEDOMETER_DIGITAL_ONLY = booleanPreferencesKey("speedometer_digital_only")
         val APP_SHORTCUT_PACKAGE  = stringPreferencesKey("app_shortcut_package")
         val TIME_ZONE_FROM_GPS    = booleanPreferencesKey("time_zone_from_gps")
+        val TRIP_AUTO_PAUSE       = booleanPreferencesKey("trip_auto_pause")
         val GRADIENT_DIRECTION    = stringPreferencesKey("gradient_direction")
         val USE_CUSTOM_BG_COLOR   = booleanPreferencesKey("use_custom_bg_color")
         val NIGHT_COLORS          = stringPreferencesKey("color_roles_night")
@@ -130,6 +131,7 @@ class SettingsRepository(private val context: Context) {
                 vitalsAsBars     = prefs[Keys.VITALS_AS_BARS] ?: defaults.vitalsAsBars,
                 speedometerDigitalOnly = prefs[Keys.SPEEDOMETER_DIGITAL_ONLY] ?: defaults.speedometerDigitalOnly,
                 timeZoneFromGps = prefs[Keys.TIME_ZONE_FROM_GPS] ?: defaults.timeZoneFromGps,
+                tripAutoPause = prefs[Keys.TRIP_AUTO_PAUSE] ?: defaults.tripAutoPause,
                 gradientDirection = prefs[Keys.GRADIENT_DIRECTION]?.let { runCatching { GradientDirection.valueOf(it) }.getOrNull() } ?: defaults.gradientDirection,
                 useCustomBackgroundColor = prefs[Keys.USE_CUSTOM_BG_COLOR] ?: defaults.useCustomBackgroundColor,
                 nightColors      = ColorOverrides.decode(prefs[Keys.NIGHT_COLORS]),
@@ -186,6 +188,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.VITALS_AS_BARS]     = s.vitalsAsBars
             prefs[Keys.SPEEDOMETER_DIGITAL_ONLY] = s.speedometerDigitalOnly
             prefs[Keys.TIME_ZONE_FROM_GPS] = s.timeZoneFromGps
+            prefs[Keys.TRIP_AUTO_PAUSE] = s.tripAutoPause
             prefs[Keys.GRADIENT_DIRECTION] = s.gradientDirection.name
             prefs[Keys.USE_CUSTOM_BG_COLOR] = s.useCustomBackgroundColor
             prefs[Keys.NIGHT_COLORS]       = ColorOverrides.encode(s.nightColors)

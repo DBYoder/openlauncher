@@ -892,6 +892,24 @@ fun SettingsScreen(
 
             SettingsDivider()
 
+            // The launcher can only change its own clocks; the status bar and other apps follow Android's setting
+            SettingsButton(
+                label    = "Head Unit Clock",
+                sublabel = systemClockSummary(context),
+                icon     = Icons.Default.AccessTime,
+                accent   = accent,
+                onClick  = {
+                    val opened = listOf(Settings.ACTION_DATE_SETTINGS, Settings.ACTION_SETTINGS).any { action ->
+                        runCatching {
+                            context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
+                        }.getOrDefault(false)
+                    }
+                    if (!opened) Toast.makeText(context, "This head unit has no Date & time settings screen", Toast.LENGTH_SHORT).show()
+                }
+            )
+
+            SettingsDivider()
+
             var calibrationStatus by remember { mutableStateOf<String?>(null) }
             val coroutineScope = rememberCoroutineScope()
             var isCalibratingCompass by remember { mutableStateOf(false) }
@@ -978,6 +996,21 @@ fun SettingsScreen(
 
         // ── Trip ─────────────────────────────────────────────────────────────
         SettingsSection("Trip") {
+            SettingsRow(
+                label    = "Skip Time Parked With Power Off",
+                sublabel = if (settings.tripAutoPause)
+                    "On: if the head unit is off for over 30 minutes, the trip pauses at switch-off and carries on at switch-on"
+                else
+                    "Off: a running trip counts every hour, including nights parked with the head unit off",
+                icon     = Icons.Default.PowerSettingsNew
+            ) {
+                Switch(
+                    checked         = settings.tripAutoPause,
+                    onCheckedChange = { on -> onUpdate { copy(tripAutoPause = on) } },
+                    colors          = switchColors(accent)
+                )
+            }
+            SettingsDivider()
             SettingsButton(
                 label    = "Export Trip (GPX)",
                 sublabel = "Save the current trip's route for Google Earth, Strava or any map app",
@@ -1458,6 +1491,18 @@ private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
 }
 
 /** e.g. "Central Standard Time (UTC-6), from GPS. Works offline." */
+/** Whether Android sets the head unit's own time zone by itself (what the status bar and other apps show). */
+private fun systemClockSummary(context: android.content.Context): String {
+    val auto = runCatching {
+        Settings.Global.getInt(context.contentResolver, Settings.Global.AUTO_TIME_ZONE) == 1
+    }.getOrNull()
+    return when (auto) {
+        true -> "Android sets the time zone by itself. Tap to open Date & time"
+        false -> "Status bar and other apps keep a fixed time zone. Tap to turn on automatic time zone or pick yours"
+        null -> "Status bar and other apps use Android's own time zone. Tap to open Date & time"
+    }
+}
+
 private fun timeZoneSummary(fromGps: Boolean, gpsZone: String?): String {
     fun describe(tz: java.util.TimeZone): String {
         val now = System.currentTimeMillis()

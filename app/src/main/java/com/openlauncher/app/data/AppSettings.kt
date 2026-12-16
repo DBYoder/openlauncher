@@ -64,6 +64,8 @@ data class AppSettings(
     val clockStyle: ClockStyle = ClockStyle.DIGITAL,
     // Clocks follow the time zone GPS says the car is in, not the head unit's own setting
     val timeZoneFromGps: Boolean = true,
+    // A running trip skips the hours the head unit is switched off (parked overnight)
+    val tripAutoPause: Boolean = true,
     val unitSystem: UnitSystem = UnitSystem.METRIC,
     val appFont: AppFont = AppFont.JETBRAINS_MONO,
     // Which widgets are switched on (each still saved under its old show_* key; see WidgetType.storageKey)

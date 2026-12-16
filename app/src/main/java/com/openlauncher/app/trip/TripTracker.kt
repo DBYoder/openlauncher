@@ -99,7 +99,12 @@ class TripTracker(private val cfg: TrackerConfig = TrackerConfig()) {
     var droppedFixes = 0
         private set
 
+    /** Time of the latest event applied, ignored or not (0 before any). */
+    var lastEventMs = 0L
+        private set
+
     fun apply(event: TrackEvent) {
+        if (event.timeMs > lastEventMs) lastEventMs = event.timeMs
         when (event) {
             is TrackEvent.Start -> if (status == TripStatus.NOT_STARTED) {
                 status = TripStatus.RUNNING

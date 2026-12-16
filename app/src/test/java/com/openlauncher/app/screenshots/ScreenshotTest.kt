@@ -130,6 +130,9 @@ abstract class ScreenshotTest {
         NowPlaying(null, com.openlauncher.app.model.HardwareRadioState("FM", "101.9", "Classic Rock"), day)
     }
 
+    /** Nothing playing and no notification access (the test device has none): the tile asks for it. */
+    @Test fun nowPlayingNoAccess() = shootEach("now_playing_no_access", npW, npH) { day -> NowPlaying(null, null, day) }
+
     @Test fun speedometer() = shootEach("speedometer", cellW, cellH) { day ->
         SpeedometerWidget(location = moving, isMetric = false, accent = accent, isDayMode = day, modifier = Modifier.fillMaxSize())
     }

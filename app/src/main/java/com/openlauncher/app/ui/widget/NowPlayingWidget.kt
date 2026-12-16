@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PlayArrow
@@ -38,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,6 +75,7 @@ fun NowPlayingWidget(
 ) {
     val context     = LocalContext.current
     val isConnected by MediaListenerService.isConnected.collectAsState()
+    val hasMediaAccess = rememberMediaAccess()
     val hasCarPlay  = carPlayPackage.isNotEmpty()
     val hasAutoApp  = androidAutoPackage.isNotEmpty()
     val hasContent  = state != null && state.title.isNotEmpty()
@@ -133,6 +136,7 @@ fun NowPlayingWidget(
                 onLaunchCarPlay = onLaunchCarPlay,
                 onLaunchAndroidAuto = onLaunchAndroidAuto,
                 onTapToOpenApp = onTapToOpenApp,
+                mediaAccess = isConnected || hasMediaAccess,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -528,6 +532,7 @@ private fun StandardMinimalPlayer(
     onLaunchCarPlay: () -> Unit,
     onLaunchAndroidAuto: () -> Unit,
     onTapToOpenApp: () -> Unit,
+    mediaAccess: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -544,7 +549,30 @@ private fun StandardMinimalPlayer(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                if (hasCarPlay || hasAutoApp) {
+                if (!mediaAccess) {
+                    // Without notification access Android hides every media session from the launcher, so the tile
+                    // can never show anything: say so, and take the user to the switch.
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .let { if (!isEditing) it.clickable { openMediaAccessSettings(context) } else it }
+                            .padding(horizontal = 24.dp),
+                    ) {
+                        Spacer(Modifier.weight(1f))
+                        Icon(Icons.Default.NotificationsOff, null, tint = accent, modifier = Modifier.size(36.dp))
+                        Text(
+                            "TAP TO ALLOW MUSIC INFO", color = contentTextColor, fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold, letterSpacing = 1.sp
+                        )
+                        Text(
+                            "Turn on Open Launcher under Notification access so this tile can show and control what's playing",
+                            color = subTextColor, fontSize = 12.sp, textAlign = TextAlign.Center
+                        )
+                        Spacer(Modifier.weight(1f))
+                    }
+                } else if (hasCarPlay || hasAutoApp) {
                     Row(
                         modifier = Modifier.fillMaxSize(),
                         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -738,3 +766,36 @@ private fun formatMs(ms: Long): String {
     return "%d:%02d".format(s / 60, s % 60)
 }
 
+
+/**
+ * Whether Android lets this app see media sessions (Settings > Notification access). Checked again each time the
+ * launcher comes back to the front, so the tile updates as soon as the user returns from granting it.
+ */
+@Composable
+private fun rememberMediaAccess(): Boolean {
+    val context = LocalContext.current
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    fun check() = android.provider.Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
+        ?.contains(context.packageName) == true
+    var granted by remember { mutableStateOf(check()) }
+    DisposableEffect(owner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) granted = check()
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    return granted
+}
+
+private fun openMediaAccessSettings(context: android.content.Context) {
+    for (action in listOf(
+        android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS,
+        android.provider.Settings.ACTION_SETTINGS,
+    )) {
+        val ok = runCatching {
+            context.startActivity(android.content.Intent(action).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.isSuccess
+        if (ok) return
+    }
+}

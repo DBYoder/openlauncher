@@ -43,6 +43,9 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
 | 32 | Default sidebar buttons find the unit's Radio, Music, Phone, Camera and Navigation apps; empty slots open the picker | High: buttons did nothing until assigned | S | Tap each button | [x] |
 | 33 | Larger Now Playing and radio controls (64-68 dp media buttons, 48 dp radio buttons) | High: small targets while driving | XS | Skip a song, seek a station | [x] |
 | 34 | Sunrise / sunset day-night switching by default | Medium: readable in daylight, dim at night | XS | Watch it switch at dusk | [x] |
+| 35 | Head Unit Clock button: opens Android's Date & time, says whether automatic time zone is on | Medium: #29 fixes only the launcher's clocks | XS | Tap it | [x] |
+| 36 | Trips skip the time the head unit is off for over 30 minutes (setting, on by default) | Medium: overnight parking no longer inflates trip time or lowers the average | S | Leave a trip running overnight | [x] |
+| 37 | Now Playing says "Tap to allow music info" when notification access is missing | Medium: the tile otherwise stays empty with no reason given | XS | Turn access off, check the tile | [x] |
 | - | Offline weather via FM RDS/TMC (upstream roadmap) | - | - | - | [-] |
 
 ## Notes
@@ -162,3 +165,12 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
 - **Upstream:** #2, #3, #4 and #9 are good candidates for pull requests to `dw2lam/openlauncher`, since the upstream
   roadmap needs them and keeping them only in the fork would make every upstream change conflict. Nothing is sent
   upstream without the owner's say-so.
+- **#35–#37 (rollout review):** the launcher cannot set Android's time zone, so Settings > GPS & Calibration now has
+  a Head Unit Clock button that opens Date & time (the status bar and other apps follow that setting, not #29).
+  A running trip now leaves out time the unit was switched off or asleep: `TripStore` notes once a minute that it is
+  running (kept in its own preferences so a full power-off is covered too), and when it finds a gap of over 30 minutes
+  it records a pause at the start of the gap and a resume at its end (`trip/PowerGap.kt`). A clock that jumps
+  backwards at start-up is ignored until it catches up. Shorter gaps, such as a fuel stop with the engine off, still
+  count as a stop. Settings > Trip > Skip Time Parked With Power Off turns it off. The Now Playing tile shows a
+  "Tap to allow music info" prompt, which opens Notification access, whenever access is missing and nothing is
+  playing; it checks again each time the launcher returns to the front.
