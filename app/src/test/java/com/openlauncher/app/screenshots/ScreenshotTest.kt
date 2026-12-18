@@ -101,6 +101,20 @@ abstract class ScreenshotTest {
         )
     }
 
+    private val vendorEq = com.openlauncher.app.model.EqualizerTarget(zlink.copy(packageName = "com.vendor.eq", appName = "EQ"), "EQ")
+
+    @Test fun equalizer() = shootEach("equalizer", cellW, cellH) { _ ->
+        com.openlauncher.app.ui.widget.EqualizerWidget(
+            target = vendorEq, accent = accent, isEditing = false, onOpen = {}, onChoose = {}, modifier = Modifier.fillMaxSize()
+        )
+    }
+
+    @Test fun equalizerUnset() = shootEach("equalizer_unset", cellW, cellH) { _ ->
+        com.openlauncher.app.ui.widget.EqualizerWidget(
+            target = null, accent = accent, isEditing = false, onOpen = {}, onChoose = {}, modifier = Modifier.fillMaxSize()
+        )
+    }
+
     @Test fun appShortcutUnset() = shootEach("app_shortcut_unset", cellW, cellH) { _ ->
         com.openlauncher.app.ui.widget.AppShortcutWidget(
             app = null, accent = accent, isEditing = false, onLaunch = {}, onChoose = {}, modifier = Modifier.fillMaxSize()
@@ -211,7 +225,7 @@ abstract class ScreenshotTest {
                 onAssignCarPlay = {}, onAssignAndroidAuto = {}, onClearCarPlay = {}, onClearAndroidAuto = {},
                 onAssignPip = {}, onClearPip = {}, onLaunchPip = {}, onTapNowPlaying = {},
                 onUpdateWidget = { _, _, _ -> }, onMoveWidget = { _, _, _ -> }, onAddWidget = {}, onRemoveWidget = {},
-                onSetClockStyle = {}, appShortcut = zlink, modifier = Modifier.weight(1f).fillMaxHeight()
+                onSetClockStyle = {}, appShortcut = zlink, equalizer = vendorEq, modifier = Modifier.weight(1f).fillMaxHeight()
             )
         }
     }

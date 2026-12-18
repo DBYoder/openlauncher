@@ -46,6 +46,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
 | 35 | Head Unit Clock button: opens Android's Date & time, says whether automatic time zone is on | Medium: #29 fixes only the launcher's clocks | XS | Tap it | [x] |
 | 36 | Trips skip the time the head unit is off for over 30 minutes (setting, on by default) | Medium: overnight parking no longer inflates trip time or lowers the average | S | Leave a trip running overnight | [x] |
 | 37 | Now Playing says "Tap to allow music info" when notification access is missing | Medium: the tile otherwise stays empty with no reason given | XS | Turn access off, check the tile | [x] |
+| 38 | EQ tile: opens the head unit's equalizer app (found automatically, or picked), else Android's equalizer | Medium: asked for | S | Tap it, then the corner button | [x] |
 | - | Offline weather via FM RDS/TMC (upstream roadmap) | - | - | - | [-] |
 
 ## Notes
@@ -174,3 +175,10 @@ Status: `[x]` done, `[~]` in progress, `[ ]` not started, `[-]` dropped.
   count as a stop. Settings > Trip > Skip Time Parked With Power Off turns it off. The Now Playing tile shows a
   "Tap to allow music info" prompt, which opens Notification access, whenever access is missing and nothing is
   playing; it checks again each time the launcher returns to the front.
+- **#38 EQ tile:** `WidgetType.EQUALIZER`. A tap opens the app picked with the corner button, else the unit's EQ app
+  found by `DefaultApps.equalizer` (known packages, then apps named EQ / Equalizer / DSP / Sound, built-in apps
+  first; music players, recorders and streaming apps are skipped), else Android's standard equalizer screen
+  (`AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL`), else the app picker. It is in the default layout: the
+  compass is now one cell, with the EQ tile below it. Settings from earlier versions get the tile once
+  (`placeEqualizer`): in a free cell if there is one, else in the lower cell of a two-cell compass, else switched off
+  (add it from the widget library).

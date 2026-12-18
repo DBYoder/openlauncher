@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
             val simulatingDrive by vm.simulatingDrive.collectAsStateWithLifecycle()
             val gpsTimeZone by vm.gpsTimeZone.collectAsStateWithLifecycle()
             val appShortcut by vm.appShortcut.collectAsStateWithLifecycle()
+            val equalizer by vm.equalizer.collectAsStateWithLifecycle()
             val systemIsDark = isSystemInDarkTheme()
             val isDayMode = if (settings.dayNightMode == DayNightMode.SYSTEM) !systemIsDark else isDayModeVM
             val pickerSlot      by vm.shortcutPickerSlot.collectAsStateWithLifecycle()
@@ -236,7 +237,10 @@ class MainActivity : ComponentActivity() {
                                         onAssignRadio         = { vm.startRadioPicker() },
                                         appShortcut           = appShortcut,
                                         onLaunchAppShortcut   = { appShortcut?.let { vm.launchApp(it.packageName) } },
-                                        onChooseAppShortcut   = { vm.startAppShortcutPicker() }
+                                        onChooseAppShortcut   = { vm.startAppShortcutPicker() },
+                                        equalizer             = equalizer,
+                                        onOpenEqualizer       = { vm.openEqualizer() },
+                                        onChooseEqualizer     = { vm.startEqualizerPicker() }
                                     )
 
                                     NavDestination.APP_LIBRARY -> AppLibraryScreen(
@@ -250,6 +254,7 @@ class MainActivity : ComponentActivity() {
                                             com.openlauncher.app.viewmodel.LauncherViewModel.AppPickerTarget.PIP          -> "CHOOSE PIP APP"
                                             com.openlauncher.app.viewmodel.LauncherViewModel.AppPickerTarget.RADIO        -> "CHOOSE RADIO APP"
                                             com.openlauncher.app.viewmodel.LauncherViewModel.AppPickerTarget.APP_SHORTCUT -> "CHOOSE APP FOR THE SHORTCUT"
+                                            com.openlauncher.app.viewmodel.LauncherViewModel.AppPickerTarget.EQUALIZER    -> "CHOOSE YOUR EQUALIZER APP"
                                             else -> "CHOOSE CARPLAY APP"
                                         },
                                         accent              = accent,

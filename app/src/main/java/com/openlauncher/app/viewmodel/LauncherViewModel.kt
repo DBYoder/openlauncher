@@ -24,6 +24,7 @@ import com.openlauncher.app.data.withWidgetVisible
 import com.openlauncher.app.data.defaultShortcuts
 import com.openlauncher.app.util.SunriseSunset
 import com.openlauncher.app.model.AppInfo
+import com.openlauncher.app.model.EqualizerTarget
 import com.openlauncher.app.model.NavDestination
 import com.openlauncher.app.model.NowPlayingState
 import com.openlauncher.app.model.WeatherState
@@ -138,7 +139,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     // ── CarPlay / Android Auto picker ─────────────────────────────────────────
-    enum class AppPickerTarget { CARPLAY, ANDROID_AUTO, PIP, RADIO, APP_SHORTCUT }
+    enum class AppPickerTarget { CARPLAY, ANDROID_AUTO, PIP, RADIO, APP_SHORTCUT, EQUALIZER }
 
     private val _appPickerTarget = MutableStateFlow<AppPickerTarget?>(null)
     val carPlayPickerActive: StateFlow<Boolean> = MutableStateFlow(false) // kept for compat
@@ -164,6 +165,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         _nav.value = NavDestination.APP_LIBRARY
     }
 
+    fun startEqualizerPicker() {
+        _appPickerTarget.value = AppPickerTarget.EQUALIZER
+        _nav.value = NavDestination.APP_LIBRARY
+    }
+
     fun startRadioPicker() {
         _appPickerTarget.value = AppPickerTarget.RADIO
         _nav.value = NavDestination.APP_LIBRARY
@@ -176,6 +182,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             AppPickerTarget.PIP          -> updateSettings { copy(pipAppPackage = app.packageName) }
             AppPickerTarget.RADIO        -> updateSettings { copy(radioPackage = app.packageName) }
             AppPickerTarget.APP_SHORTCUT -> updateSettings { copy(appShortcutPackage = app.packageName) }
+            AppPickerTarget.EQUALIZER    -> updateSettings { copy(eqPackage = app.packageName) }
             null -> {}
         }
         _appPickerTarget.value = null
@@ -269,6 +276,36 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         chooseShortcutApp(s.appShortcutPackage, s.androidAutoPackage, list.map { it.packageName to it.appName })
             ?.let { pkg -> list.firstOrNull { it.packageName == pkg } }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /**
+     * What the EQ tile opens: the app picked for it, else the head unit's equalizer app ([DefaultApps.equalizer]),
+     * else Android's own equalizer screen if the unit has one; null when there is none of these.
+     */
+    val equalizer: StateFlow<EqualizerTarget?> = combine(settings, apps) { s, list ->
+        val installed = list.map { InstalledApp(it.packageName, it.appName, it.isSystemApp) }
+        DefaultApps.equalizer(installed, s.eqPackage).firstOrNull()
+            ?.let { pkg -> list.firstOrNull { it.packageName == pkg } }
+            ?.let { EqualizerTarget(it, it.appName) }
+            ?: if (systemEqualizerIntent().resolveActivity(getApplication<Application>().packageManager) != null)
+                EqualizerTarget(null, "Android equalizer") else null
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun openEqualizer() {
+        val target = equalizer.value
+        when {
+            target == null -> startEqualizerPicker()
+            target.app != null -> launchApp(target.app.packageName)
+            else -> runCatching {
+                getApplication<Application>().startActivity(systemEqualizerIntent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.onFailure { startEqualizerPicker() }
+        }
+    }
+
+    /** Android's standard "show the equalizer" screen, for the whole system's music (session 0). */
+    private fun systemEqualizerIntent() = Intent(android.media.audiofx.AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
+        .putExtra(android.media.audiofx.AudioEffect.EXTRA_PACKAGE_NAME, getApplication<Application>().packageName)
+        .putExtra(android.media.audiofx.AudioEffect.EXTRA_AUDIO_SESSION, 0)
+        .putExtra(android.media.audiofx.AudioEffect.EXTRA_CONTENT_TYPE, android.media.audiofx.AudioEffect.CONTENT_TYPE_MUSIC)
 
     fun launchApp(packageName: String) {
         val app = getApplication<Application>()

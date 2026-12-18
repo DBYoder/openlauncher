@@ -77,6 +77,8 @@ data class AppSettings(
     val androidAutoPackage: String = "",
     // App the APP shortcut tile opens; empty = Zlink if installed, else the Android Auto app
     val appShortcutPackage: String = "",
+    // App the EQ tile opens; empty = the head unit's equalizer, found by DefaultApps.equalizer
+    val eqPackage: String = "",
     val useGradient: Boolean = false,
     val gradientEndColor: Int = Color.Black.toArgb(),
     val wallpaperDim: Float = 0.55f,

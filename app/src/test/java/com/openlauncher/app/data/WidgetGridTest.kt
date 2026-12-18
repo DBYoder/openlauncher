@@ -32,9 +32,9 @@ class WidgetGridTest {
 
     private fun List<WidgetConfig>.of(id: String) = first { it.id == id }
 
-    // Default layout: CLOCK (0,0) APP_SHORTCUT (1,0) TELEMETRY (2,0) 1x2, NOW_PLAYING (0,1) 2x1: the grid is full.
+    // Default layout: CLOCK (0,0) APP_SHORTCUT (1,0) TELEMETRY (2,0), NOW_PLAYING (0,1) 2x1, EQUALIZER (2,1): full.
     private val defaults = defaultWidgetLayout()
-    private val defaultIds = setOf("CLOCK", "APP_SHORTCUT", "TELEMETRY", "NOW_PLAYING")
+    private val defaultIds = setOf("CLOCK", "APP_SHORTCUT", "TELEMETRY", "NOW_PLAYING", "EQUALIZER")
 
     @Test fun defaultLayoutIsValidAndFull() {
         assertValid(defaults, defaultIds)
@@ -55,7 +55,7 @@ class WidgetGridTest {
             "CLOCK" to "show_clock", "WEATHER" to "show_weather", "NOW_PLAYING" to "show_now_playing",
             "TELEMETRY" to "show_telemetry", "ALTIMETER" to "show_altimeter", "SPEEDOMETER" to "show_speedometer",
             "VITALS" to "show_vitals", "TRIP_TRACKER" to "show_trip_tracker", "SOUNDBOARD" to "show_soundboard",
-            "APP_SHORTCUT" to "show_app_shortcut",
+            "APP_SHORTCUT" to "show_app_shortcut", "EQUALIZER" to "show_equalizer",
         )
         assertEquals(expected, WidgetType.entries.associate { it.id to it.storageKey })
     }
@@ -114,6 +114,49 @@ class WidgetGridTest {
         assertEquals(0 to 0, moved.of("A").let { it.gridX to it.gridY })
     }
 
+    private val before = listOf(
+        WidgetConfig("CLOCK", 0, 0), WidgetConfig("APP_SHORTCUT", 1, 0),
+        WidgetConfig("TELEMETRY", 2, 0, spanY = 2), WidgetConfig("NOW_PLAYING", 0, 1, spanX = 2),
+    )
+    private val beforeVisible = setOf(WidgetType.CLOCK, WidgetType.APP_SHORTCUT, WidgetType.TELEMETRY, WidgetType.NOW_PLAYING)
+
+    @Test fun equalizerTakesTheCompassLowerCellOnAFullGrid() {
+        val (layout, visible) = placeEqualizer(before, beforeVisible + WidgetType.EQUALIZER, eqKeySaved = false, GridSize.DEFAULT)
+        assertEquals(WidgetConfig("TELEMETRY", 2, 0), layout.of("TELEMETRY"))
+        assertEquals(WidgetConfig("EQUALIZER", 2, 1), layout.of("EQUALIZER"))
+        assertEquals(beforeVisible + WidgetType.EQUALIZER, visible)
+        assertValid(layout, visible.map { it.id }.toSet())
+        // The result is the new default layout
+        assertEquals(defaults.sortedBy { it.id }, layout.sortedBy { it.id })
+    }
+
+    @Test fun equalizerUsesAFreeCellFirst() {
+        val roomy = before.filter { it.id != "APP_SHORTCUT" }
+        val (layout, _) = placeEqualizer(roomy, beforeVisible - WidgetType.APP_SHORTCUT, eqKeySaved = false, GridSize.DEFAULT)
+        assertEquals(WidgetConfig("EQUALIZER", 1, 0), layout.of("EQUALIZER"))
+        assertEquals(2, layout.of("TELEMETRY").spanY)
+    }
+
+    @Test fun equalizerUsesHiddenWidgetsCellsAndLeavesSavedChoicesAlone() {
+        val compassHidden = before
+        val (l2, v2) = placeEqualizer(compassHidden, beforeVisible - WidgetType.TELEMETRY, eqKeySaved = false, GridSize.DEFAULT)
+        assertEquals(WidgetConfig("EQUALIZER", 2, 0), l2.of("EQUALIZER")) // the hidden compass's cells are free
+        assertTrue(WidgetType.EQUALIZER in v2)
+
+        val off = beforeVisible
+        assertEquals(before to off, placeEqualizer(before, off, eqKeySaved = true, GridSize.DEFAULT))
+    }
+
+    @Test fun equalizerStartsOffOnAFullGridWithNoTallCompass() {
+        val full = listOf(
+            WidgetConfig("CLOCK", 0, 0), WidgetConfig("APP_SHORTCUT", 1, 0), WidgetConfig("TELEMETRY", 2, 0),
+            WidgetConfig("NOW_PLAYING", 0, 1, spanX = 3),
+        )
+        val (layout, visible) = placeEqualizer(full, beforeVisible + WidgetType.EQUALIZER, eqKeySaved = false, GridSize.DEFAULT)
+        assertEquals(full, layout)
+        assertFalse(WidgetType.EQUALIZER in visible)
+    }
+
     @Test fun everyMoveOfTheDefaultLayoutStaysValid() {
         for (id in defaultIds) for (x in 0 until GRID_COLS) for (y in 0 until GRID_ROWS)
             assertValid(g.move(defaults, defaultIds, id, x, y), defaultIds)
@@ -168,9 +211,9 @@ class WidgetGridTest {
         assertNotNull(added)
         val ids = defaultIds + "SPEEDOMETER"
         assertValid(added!!, ids)
-        // TELEMETRY and NOW_PLAYING are both 2 cells; the first of them (TELEMETRY, 1x2) gives up a row
-        assertEquals(1, added.of("TELEMETRY").spanY)
-        assertEquals(2 to 1, added.of("SPEEDOMETER").let { it.gridX to it.gridY })
+        // NOW_PLAYING (2x1) is the only widget bigger than one cell, so it gives up a column
+        assertEquals(1, added.of("NOW_PLAYING").spanX)
+        assertEquals(1 to 1, added.of("SPEEDOMETER").let { it.gridX to it.gridY })
     }
 
     @Test fun addingToAGridOfSingleCellsHasNoRoom() {
@@ -306,6 +349,6 @@ class WidgetGridTest {
 
     @Test fun canAddIsTrueWithAFreeCellOrAShrinkableWidget() {
         assertTrue(g.canAdd(listOf(w("A", 0, 0)), setOf("A")))
-        assertTrue(g.canAdd(defaults, defaultIds)) // full, but two widgets can shrink
+        assertTrue(g.canAdd(defaults, defaultIds)) // full, but Now Playing can shrink
     }
 }

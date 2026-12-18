@@ -56,6 +56,7 @@ private fun WidgetType.icon(): ImageVector = when (this) {
     WidgetType.CLOCK        -> Icons.Default.AccessTime
     WidgetType.WEATHER      -> Icons.Default.Cloud
     WidgetType.APP_SHORTCUT -> Icons.Default.TouchApp
+    WidgetType.EQUALIZER    -> Icons.Default.Equalizer
     WidgetType.NOW_PLAYING  -> Icons.Default.MusicNote
     WidgetType.TELEMETRY    -> Icons.Default.Explore
     WidgetType.ALTIMETER    -> Icons.Default.FlightTakeoff
@@ -108,6 +109,9 @@ fun HomeScreen(
     appShortcut: com.openlauncher.app.model.AppInfo? = null,
     onLaunchAppShortcut: () -> Unit = {},
     onChooseAppShortcut: () -> Unit = {},
+    equalizer: com.openlauncher.app.model.EqualizerTarget? = null,
+    onOpenEqualizer: () -> Unit = {},
+    onChooseEqualizer: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val accent       = Color(settings.accentColor)
@@ -371,6 +375,14 @@ fun HomeScreen(
                             isEditing = editMode,
                             onLaunch  = onLaunchAppShortcut,
                             onChoose  = onChooseAppShortcut,
+                            modifier  = Modifier.fillMaxSize()
+                        )
+                        WidgetType.EQUALIZER -> com.openlauncher.app.ui.widget.EqualizerWidget(
+                            target    = equalizer,
+                            accent    = accent,
+                            isEditing = editMode,
+                            onOpen    = onOpenEqualizer,
+                            onChoose  = onChooseEqualizer,
                             modifier  = Modifier.fillMaxSize()
                         )
                         WidgetType.NOW_PLAYING -> NowPlayingWidget(

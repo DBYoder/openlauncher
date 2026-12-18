@@ -51,6 +51,7 @@ class SettingsRepository(private val context: Context) {
         val VITALS_AS_BARS        = booleanPreferencesKey("vitals_as_bars")
         val SPEEDOMETER_DIGITAL_ONLY = booleanPreferencesKey("speedometer_digital_only")
         val APP_SHORTCUT_PACKAGE  = stringPreferencesKey("app_shortcut_package")
+        val EQ_PACKAGE            = stringPreferencesKey("eq_package")
         val TIME_ZONE_FROM_GPS    = booleanPreferencesKey("time_zone_from_gps")
         val TRIP_AUTO_PAUSE       = booleanPreferencesKey("trip_auto_pause")
         val GRADIENT_DIRECTION    = stringPreferencesKey("gradient_direction")
@@ -80,7 +81,11 @@ class SettingsRepository(private val context: Context) {
                 val oldVisible = if (prefs[booleanPreferencesKey(WidgetType.WEATHER.storageKey)] == null)
                     storedVisible + WidgetType.WEATHER else storedVisible
                 val (l, v) = swapWeatherForAppShortcut(storedLayout, oldVisible, shortcutKeySaved)
-                l to (if (l === storedLayout) storedVisible else v.toMutableSet())
+                val swappedVisible = if (l === storedLayout) storedVisible else v.toMutableSet()
+                // Settings from before the EQ tile existed: give it a cell (or start it switched off)
+                val eqKeySaved = prefs[booleanPreferencesKey(WidgetType.EQUALIZER.storageKey)] != null
+                val (l2, v2) = placeEqualizer(l, swappedVisible, eqKeySaved, gridSize)
+                l2 to v2.toMutableSet()
             }
             // Migrate: the very old 2×2 layout has no widget with gridX≥2 — replace with the 3×2 default. Only for
             // settings saved before the grid size existed: on a chosen 2-column grid that layout is normal.
@@ -113,6 +118,7 @@ class SettingsRepository(private val context: Context) {
                 carPlayPackage      = prefs[Keys.CAR_PLAY_PACKAGE]      ?: defaults.carPlayPackage,
                 androidAutoPackage  = prefs[Keys.ANDROID_AUTO_PACKAGE]  ?: defaults.androidAutoPackage,
                 appShortcutPackage  = prefs[Keys.APP_SHORTCUT_PACKAGE]  ?: defaults.appShortcutPackage,
+                eqPackage           = prefs[Keys.EQ_PACKAGE]            ?: defaults.eqPackage,
                 useGradient      = prefs[Keys.USE_GRADIENT]        ?: defaults.useGradient,
                 gradientEndColor = prefs[Keys.GRADIENT_END_COLOR]  ?: defaults.gradientEndColor,
                 wallpaperDim     = prefs[Keys.WALLPAPER_DIM]       ?: defaults.wallpaperDim,
@@ -172,6 +178,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.CAR_PLAY_PACKAGE]      = s.carPlayPackage
             prefs[Keys.ANDROID_AUTO_PACKAGE]  = s.androidAutoPackage
             prefs[Keys.APP_SHORTCUT_PACKAGE]  = s.appShortcutPackage
+            prefs[Keys.EQ_PACKAGE]            = s.eqPackage
             prefs[Keys.USE_GRADIENT]       = s.useGradient
             prefs[Keys.GRADIENT_END_COLOR] = s.gradientEndColor
             prefs[Keys.WALLPAPER_DIM]      = s.wallpaperDim

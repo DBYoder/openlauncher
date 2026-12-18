@@ -76,4 +76,27 @@ class DefaultAppsTest {
         assertFalse(DefaultApps.supports(DefaultShortcutIcon.STAR))
         assertTrue(DefaultApps.candidates(DefaultShortcutIcon.STAR, unit).isEmpty())
     }
+
+    @Test fun equalizerFindsTheUnitsEqApp() {
+        assertEquals("com.vendor.eq", DefaultApps.equalizer(unit).firstOrNull())
+    }
+
+    @Test fun equalizerKnowsCommonNamesAndSkipsLookalikes() {
+        val apps = listOf(
+            InstalledApp("com.vendor.media", "Music Player", true),
+            InstalledApp("com.android.soundrecorder", "Sound Recorder", true),
+            InstalledApp("com.soundcloud.android", "SoundCloud", false),
+            InstalledApp("com.melodis.soundhound", "SoundHound", false),
+            InstalledApp("com.vendor.audiosettings", "Sound", true),
+        )
+        assertEquals(listOf("com.vendor.audiosettings"), DefaultApps.equalizer(apps))
+        assertEquals("com.syu.eq", DefaultApps.equalizer(apps + InstalledApp("com.syu.eq", "EQ", true)).first())
+        assertEquals("com.example.dsp", DefaultApps.equalizer(listOf(InstalledApp("com.example.dsp", "DSP Audio", false))).first())
+    }
+
+    @Test fun equalizerPrefersThePickedAppAndFindsNothingWhenThereIsNone() {
+        val picked = InstalledApp("com.example.poweramp.eq", "Poweramp Equalizer", false)
+        assertEquals(picked.packageName, DefaultApps.equalizer(unit + picked, preferred = picked.packageName).first())
+        assertTrue(DefaultApps.equalizer(unit.filter { it.packageName != "com.vendor.eq" }).isEmpty())
+    }
 }

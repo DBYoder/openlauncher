@@ -67,6 +67,26 @@ object DefaultApps {
      */
     fun candidates(icon: DefaultShortcutIcon, apps: List<InstalledApp>, preferred: String = ""): List<String> {
         val rule = rules[icon] ?: return emptyList()
+        return candidates(rule, apps, preferred)
+    }
+
+    /**
+     * The head unit's equalizer app, for the EQ tile. Units name it "EQ", "Equalizer", "DSP" or "Sound"; music
+     * players, recorders and streaming apps are left out. [preferred] is the app the user picked for the tile.
+     */
+    private val equalizerRule = Rule(
+        known = listOf("com.syu.eq", "com.szchoiceway.eq", "com.szchoiceway.equalizer", "com.microntek.eq",
+            "com.hct.eq", "com.android.musicfx"),
+        packageWords = listOf("eq", "equalizer", "equaliser", "dsp", "soundeffect", "audioeffect", "musicfx", "sound"),
+        labelWords = listOf("eq", "equalizer", "equaliser", "dsp", "sound", "effects", "musicfx"),
+        exclude = listOf("music", "player", "video", "radio", "recorder", "soundcloud", "soundhound", "spotify",
+            "youtube", "pandora", "bluetooth", "bt", "camera", "navi", "maps"),
+    )
+
+    fun equalizer(apps: List<InstalledApp>, preferred: String = ""): List<String> =
+        candidates(equalizerRule, apps, preferred)
+
+    private fun candidates(rule: Rule, apps: List<InstalledApp>, preferred: String): List<String> {
         val installed = apps.associateBy { it.packageName }
         val result = mutableListOf<String>()
         if (preferred.isNotEmpty() && preferred in installed) result += preferred

@@ -29,7 +29,8 @@ data class WidgetConfig(
 fun defaultWidgetLayout() = listOf(
     WidgetConfig("CLOCK",       gridX = 0, gridY = 0, spanX = 1, spanY = 1),
     WidgetConfig("APP_SHORTCUT", gridX = 1, gridY = 0, spanX = 1, spanY = 1),
-    WidgetConfig("TELEMETRY",   gridX = 2, gridY = 0, spanX = 1, spanY = 2),
+    WidgetConfig("TELEMETRY",   gridX = 2, gridY = 0, spanX = 1, spanY = 1),
+    WidgetConfig("EQUALIZER",   gridX = 2, gridY = 1, spanX = 1, spanY = 1),
     WidgetConfig("NOW_PLAYING", gridX = 0, gridY = 1, spanX = 2, spanY = 1)
 )
 
@@ -51,6 +52,7 @@ enum class WidgetType(
     CLOCK("CLOCK", "CLOCK", "CLOCK", "Time & date", "show_clock", true),
     WEATHER("WEATHER", "WEATHER", "WEATHER", "Current conditions (needs internet)", "show_weather", false),
     APP_SHORTCUT("APP_SHORTCUT", "APP", "APP", "One tap back to an app, e.g. Zlink", "show_app_shortcut", true),
+    EQUALIZER("EQUALIZER", "EQ", "EQ", "Opens the head unit's equalizer", "show_equalizer", true),
     NOW_PLAYING("NOW_PLAYING", "NOW PLAYING", "NOW PLAYING", "Media controls", "show_now_playing", true),
     TELEMETRY("TELEMETRY", "COMPASS", "COMPASS", "Speed & heading", "show_telemetry", true),
     ALTIMETER("ALTIMETER", "ALTIMETER", "ALTIMETER", "Roll, pitch & altitude", "show_altimeter", false),
@@ -80,6 +82,31 @@ fun swapWeatherForAppShortcut(
     if (weather < 0 || WidgetType.WEATHER !in visible) return layout to visible
     val swapped = layout.toMutableList().also { it[weather] = it[weather].copy(id = WidgetType.APP_SHORTCUT.id) }
     return swapped to (visible - WidgetType.WEATHER + WidgetType.APP_SHORTCUT)
+}
+
+/**
+ * One-time placement for settings saved before [WidgetType.EQUALIZER] existed ([eqKeySaved] false), whose layout
+ * has no room kept for it: the EQ tile goes in the first free cell; on a full grid, a compass two cells tall gives up
+ * its lower cell for it. If neither works it starts switched off (it can be added from the widget library).
+ * Otherwise returns the input unchanged.
+ */
+fun placeEqualizer(
+    layout: List<WidgetConfig>,
+    visible: Set<WidgetType>,
+    eqKeySaved: Boolean,
+    size: GridSize
+): Pair<List<WidgetConfig>, Set<WidgetType>> {
+    val eq = WidgetType.EQUALIZER
+    if (eqKeySaved || layout.any { it.id == eq.id }) return layout to visible
+    val visibleIds = visible.mapTo(mutableSetOf()) { it.id } - eq.id
+    WidgetGrid(size).freeArea(layout, visibleIds, 1, 1)?.let { (x, y) ->
+        return (layout + WidgetConfig(eq.id, x, y)) to (visible + eq)
+    }
+    val compass = layout.indexOfFirst { it.id == WidgetType.TELEMETRY.id && it.enabled && it.id in visibleIds && it.spanY >= 2 }
+    if (compass < 0) return layout to (visible - eq)
+    val c = layout[compass]
+    val shrunk = layout.toMutableList().also { it[compass] = c.copy(spanY = c.spanY - 1) }
+    return (shrunk + WidgetConfig(eq.id, c.gridX, c.gridY + c.spanY - 1)) to (visible + eq)
 }
 
 /**
