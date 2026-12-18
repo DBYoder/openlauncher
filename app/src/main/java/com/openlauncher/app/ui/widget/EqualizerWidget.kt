@@ -42,7 +42,7 @@ fun EqualizerWidget(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Icon(
-                Icons.Default.Equalizer, contentDescription = null, tint = accent,
+                Icons.Default.Equalizer, contentDescription = null, tint = contentColor, // accent can be white: invisible by day
                 modifier = Modifier.weight(1f, fill = false).sizeIn(maxWidth = 88.dp, maxHeight = 88.dp).aspectRatio(1f)
             )
             Spacer(Modifier.height(8.dp))
