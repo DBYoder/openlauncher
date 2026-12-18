@@ -1,5 +1,7 @@
 package com.openlauncher.app
 
+import com.openlauncher.app.ui.theme.LauncherTheme
+import com.openlauncher.app.data.colorOverrides
 import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -18,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.openlauncher.app.ui.components.SimulatedDriveBanner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.openlauncher.app.data.DayNightMode
@@ -58,6 +62,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         hideSystemBars()
+        com.openlauncher.app.trip.TripStore.init(this)
 
         setContent {
             val settingsLoaded by vm.settingsLoaded.collectAsStateWithLifecycle()
@@ -73,6 +78,10 @@ class MainActivity : ComponentActivity() {
             val isData      by vm.isData.collectAsStateWithLifecycle()
             val isDayModeVM by vm.isDayMode.collectAsStateWithLifecycle()
             val hardwareRadio by vm.hardwareRadio.collectAsStateWithLifecycle()
+            val simulatingDrive by vm.simulatingDrive.collectAsStateWithLifecycle()
+            val gpsTimeZone by vm.gpsTimeZone.collectAsStateWithLifecycle()
+            val appShortcut by vm.appShortcut.collectAsStateWithLifecycle()
+            val equalizer by vm.equalizer.collectAsStateWithLifecycle()
             val systemIsDark = isSystemInDarkTheme()
             val isDayMode = if (settings.dayNightMode == DayNightMode.SYSTEM) !systemIsDark else isDayModeVM
             val pickerSlot      by vm.shortcutPickerSlot.collectAsStateWithLifecycle()
@@ -100,7 +109,8 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(
                 LocalDensity provides Density(
                     density   = baseDensity.density * settings.uiScale,
-                    fontScale = baseDensity.fontScale
+                    // Text Scale applies to every text, including the many fixed sizes in the widgets
+                    fontScale = baseDensity.fontScale * settings.textScale
                 )
             ) {
                 if (!settingsLoaded) {
@@ -110,10 +120,10 @@ class MainActivity : ComponentActivity() {
                     background = bg,
                     textColor  = textColor,
                     fontBold   = settings.fontBold,
-                    textScale  = settings.textScale,
                     appFont    = settings.appFont,
                     isDayMode  = isDayMode,
-                    useCustomBg = settings.useCustomBackgroundColor
+                    useCustomBg = settings.useCustomBackgroundColor,
+                    colorOverrides = settings.colorOverrides(isDayMode)
                 ) {
                 if (!settings.onboardingCompleted) {
                     OnboardingScreen(
@@ -141,12 +151,12 @@ class MainActivity : ComponentActivity() {
                         }
 
                         val isBottomBar    = settings.sidebarPosition == SidebarPosition.BOTTOM
-                        val layoutDivColor = if (isDayMode) Color(0xFFCCCCCC) else Color(0xFF1A1A1A)
+                        val layoutDivColor = LauncherTheme.colors.divider
 
                         val sidebarContent: @Composable () -> Unit = {
                             val sidebarDensity = Density(
                                 density = baseDensity.density * (1.0f + (settings.uiScale - 1.0f) * 0.35f),
-                                fontScale = baseDensity.fontScale
+                                fontScale = baseDensity.fontScale * settings.textScale
                             )
                             CompositionLocalProvider(LocalDensity provides sidebarDensity) {
                                 Sidebar(
@@ -162,12 +172,7 @@ class MainActivity : ComponentActivity() {
                                         vm.exitRearrangeMode()
                                         vm.navigate(dest)
                                     },
-                                    onShortcutClick = { slot ->
-                                        val shortcut = settings.shortcuts[slot]
-                                        if (shortcut.packageName.isNotEmpty()) {
-                                            vm.launchApp(shortcut.packageName)
-                                        }
-                                    },
+                                    onShortcutClick = { slot -> vm.openShortcut(slot) },
                                     onShortcutLongPress  = { slot -> vm.startShortcutPicker(slot) },
                                     onShortcutRemove     = { slot -> vm.removeShortcut(slot) },
                                     onShortcutSetIcon    = { slot, icon -> vm.setShortcutIcon(slot, icon) },
@@ -229,7 +234,13 @@ class MainActivity : ComponentActivity() {
                                         onRadioCycleFm        = { vm.radioCycleFm() },
                                         onRadioSwitchAm       = { vm.radioSwitchAm() },
                                         onRadioTune           = { band, freq -> vm.radioTune(band, freq) },
-                                        onAssignRadio         = { vm.startRadioPicker() }
+                                        onAssignRadio         = { vm.startRadioPicker() },
+                                        appShortcut           = appShortcut,
+                                        onLaunchAppShortcut   = { appShortcut?.let { vm.launchApp(it.packageName) } },
+                                        onChooseAppShortcut   = { vm.startAppShortcutPicker() },
+                                        equalizer             = equalizer,
+                                        onOpenEqualizer       = { vm.openEqualizer() },
+                                        onChooseEqualizer     = { vm.startEqualizerPicker() }
                                     )
 
                                     NavDestination.APP_LIBRARY -> AppLibraryScreen(
@@ -242,6 +253,8 @@ class MainActivity : ComponentActivity() {
                                             com.openlauncher.app.viewmodel.LauncherViewModel.AppPickerTarget.ANDROID_AUTO -> "CHOOSE ANDROID AUTO APP"
                                             com.openlauncher.app.viewmodel.LauncherViewModel.AppPickerTarget.PIP          -> "CHOOSE PIP APP"
                                             com.openlauncher.app.viewmodel.LauncherViewModel.AppPickerTarget.RADIO        -> "CHOOSE RADIO APP"
+                                            com.openlauncher.app.viewmodel.LauncherViewModel.AppPickerTarget.APP_SHORTCUT -> "CHOOSE APP FOR THE SHORTCUT"
+                                            com.openlauncher.app.viewmodel.LauncherViewModel.AppPickerTarget.EQUALIZER    -> "CHOOSE YOUR EQUALIZER APP"
                                             else -> "CHOOSE CARPLAY APP"
                                         },
                                         accent              = accent,
@@ -254,7 +267,10 @@ class MainActivity : ComponentActivity() {
                                         settings = settings,
                                         accent   = accent,
                                         onUpdate = { block -> vm.updateSettings(block) },
-                                        onReset  = { vm.resetSettings() }
+                                        onReset  = { vm.resetSettings() },
+                                        simulatingDrive = simulatingDrive,
+                                        onSimulatedDrive = { on -> if (on) vm.startSimulatedDrive() else vm.stopSimulatedDrive() },
+                                        gpsTimeZone = gpsTimeZone
                                     )
                                 }
                             }
@@ -284,6 +300,14 @@ class MainActivity : ComponentActivity() {
                                     sidebarContent()
                                 }
                             }
+                        }
+
+                        // Always reachable, even with Settings locked by the simulated drive itself
+                        if (simulatingDrive) {
+                            SimulatedDriveBanner(
+                                onStop   = { vm.stopSimulatedDrive() },
+                                modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter).padding(top = 6.dp)
+                            )
                         }
                     }
                 }

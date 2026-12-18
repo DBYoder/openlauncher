@@ -9,6 +9,7 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Bundle
+import android.os.SystemClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.atan2
@@ -66,8 +67,35 @@ class LocationCompassManager(context: Context) {
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
     }
 
+    private val fixSelection = FixSelection()
+
+    /** While true (a simulated drive is playing) real fixes are ignored; see [feedSimulated]. */
+    @Volatile var simulating = false
+        set(value) {
+            field = value
+            if (!value) {
+                fixSelection.reset(); lastLocationForBearing = null
+                // Don't leave the speedometer (and driving lock) on the last simulated speed until real GPS reports
+                _location.value = _location.value?.copy(speedMps = 0f)
+            }
+        }
+
+    /** A fix from [com.openlauncher.app.trip.SimulatedDrive], which always heads west. */
+    fun feedSimulated(lat: Double, lon: Double, speedMps: Double?, accuracyM: Double?) {
+        _location.value = LocationData(
+            latitude  = lat,
+            longitude = lon,
+            altitude  = _location.value?.altitude ?: 0.0,
+            accuracy  = (accuracyM ?: 5.0).toFloat(),
+            speedMps  = (speedMps ?: 0.0).toFloat(),
+        )
+        if ((speedMps ?: 0.0) > 0.5) _bearing.value = 270f
+    }
+
     private val locationListener = object : LocationListener {
         override fun onLocationChanged(loc: Location) {
+            if (simulating) return
+            if (!fixSelection.accept(loc.provider == LocationManager.GPS_PROVIDER, SystemClock.elapsedRealtime())) return
             _location.value = LocationData(
                 latitude  = loc.latitude,
                 longitude = loc.longitude,
@@ -119,8 +147,10 @@ class LocationCompassManager(context: Context) {
         // GPS Provider (Works 100% offline, sat-based)
         try {
             if (locationManager.allProviders.contains(LocationManager.GPS_PROVIDER)) {
+                // Every second, no distance filter: with a 5 m filter a stopped car got no fixes, so the
+                // speedometer kept showing the last moving speed (e.g. 8 mph at a red light)
                 locationManager.requestLocationUpdates(
-                    LocationManager.GPS_PROVIDER, 3000L, 5f, locationListener
+                    LocationManager.GPS_PROVIDER, 1000L, 0f, locationListener
                 )
                 locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let {
                     locationListener.onLocationChanged(it)
@@ -145,5 +175,6 @@ class LocationCompassManager(context: Context) {
         sensorManager.unregisterListener(sensorListener)
         locationManager.removeUpdates(locationListener)
         lastLocationForBearing = null
+        fixSelection.reset()
     }
 }

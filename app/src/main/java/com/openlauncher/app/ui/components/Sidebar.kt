@@ -1,5 +1,6 @@
 package com.openlauncher.app.ui.components
 
+import com.openlauncher.app.ui.theme.LauncherTheme
 import android.graphics.drawable.Drawable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -42,9 +43,12 @@ import com.openlauncher.app.model.NavDestination
 import com.openlauncher.app.ui.theme.LocalDayMode
 import kotlin.math.roundToInt
 
-private val ICON_SIZE   = 22.dp
+// Before Sidebar Size scaling (settings.sidebarScale, 1.5x by default): a 52 dp slot is ~78 dp on screen
+private val ICON_SIZE   = 26.dp
+private val APP_ICON_SIZE = 30.dp
 private val SLOT_SIZE   = 52.dp
 
+/** The sidebar, drawn [AppSettings.sidebarScale] times larger so its buttons are easy to hit while driving. */
 @Composable
 fun Sidebar(
     currentDest: NavDestination,
@@ -59,11 +63,36 @@ fun Sidebar(
     isHorizontal: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val base = LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalDensity provides androidx.compose.ui.unit.Density(base.density * settings.sidebarScale, base.fontScale)
+    ) {
+        SidebarBody(
+            currentDest, settings, installedIconFor, onNavigate, onShortcutClick, onShortcutLongPress,
+            onShortcutRemove, onShortcutSetIcon, onReorder, isHorizontal, modifier
+        )
+    }
+}
+
+@Composable
+private fun SidebarBody(
+    currentDest: NavDestination,
+    settings: AppSettings,
+    installedIconFor: (String) -> Drawable?,
+    onNavigate: (NavDestination) -> Unit,
+    onShortcutClick: (Int) -> Unit,
+    onShortcutLongPress: (Int) -> Unit,
+    onShortcutRemove: (Int) -> Unit,
+    onShortcutSetIcon: (Int, DefaultShortcutIcon?) -> Unit,
+    onReorder: (from: Int, to: Int) -> Unit,
+    isHorizontal: Boolean,
+    modifier: Modifier
+) {
     val isDayMode    = LocalDayMode.current
     val accent       = Color(settings.accentColor)
     val sidebarBg    = if (isDayMode) Color(0xFFE0E0E0) else Color.Black.copy(alpha = 0.4f)
-    val iconInactive = if (isDayMode) Color(0xFF777777) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f)
-    val dividerColor = if (isDayMode) Color(0xFFCCCCCC) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)
+    val iconInactive = LauncherTheme.colors.label
+    val dividerColor = LauncherTheme.colors.divider
     val density      = LocalDensity.current
     val slotSizePx   = with(density) { SLOT_SIZE.toPx() }
 
@@ -169,7 +198,7 @@ fun Sidebar(
                 modifier = Modifier
                     .align(Alignment.Center)
                     .fillMaxHeight()
-                    .padding(horizontal = 150.dp)
+                    .padding(horizontal = SLOT_SIZE * 3 + 4.dp)
                     .horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -341,12 +370,12 @@ private fun ShortcutSlot(
             resolvedIcon != null -> {
                 // Cache per icon — every slot recomposes each drag frame, and an
                 // un-remembered toBitmap allocated a fresh bitmap per slot per frame
-                val bmp = remember(resolvedIcon) { resolvedIcon.toBitmap(44, 44) }
+                val bmp = remember(resolvedIcon) { resolvedIcon.toBitmap(128, 128) }
                 Icon(
                     painter            = BitmapPainter(bmp.asImageBitmap()),
                     contentDescription = shortcut.label,
                     tint               = Color.Unspecified,
-                    modifier           = Modifier.size(26.dp)
+                    modifier           = Modifier.size(APP_ICON_SIZE)
                 )
             }
             shortcut.isDefault -> {
@@ -498,8 +527,8 @@ private fun NavButton(
     onClick: () -> Unit
 ) {
     val isDayMode = LocalDayMode.current
-    val activeIconColor = if (isDayMode) Color(0xFF111111) else Color.White
-    val activeBg = if (isDayMode) Color(0xFF000000).copy(alpha = 0.08f) else Color.White.copy(alpha = 0.06f)
+    val activeIconColor = LauncherTheme.colors.content
+    val activeBg = LauncherTheme.colors.track
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier

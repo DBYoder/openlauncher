@@ -1,5 +1,6 @@
 package com.openlauncher.app.ui.widget
 
+import com.openlauncher.app.ui.theme.LauncherTheme
 import android.media.MediaMetadata
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -16,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PlayArrow
@@ -37,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,7 +63,7 @@ fun NowPlayingWidget(
     modifier: Modifier = Modifier,
     isEditing: Boolean = false,
     isDayMode: Boolean = false,
-    hardwareRadio: com.openlauncher.app.viewmodel.LauncherViewModel.HardwareRadioState? = null,
+    hardwareRadio: com.openlauncher.app.model.HardwareRadioState? = null,
     onLaunchHardwareRadio: () -> Unit = {},
     onStopHardwareRadio: () -> Unit = {},
     onRadioSeekUp: () -> Unit = {},
@@ -72,6 +75,7 @@ fun NowPlayingWidget(
 ) {
     val context     = LocalContext.current
     val isConnected by MediaListenerService.isConnected.collectAsState()
+    val hasMediaAccess = rememberMediaAccess()
     val hasCarPlay  = carPlayPackage.isNotEmpty()
     val hasAutoApp  = androidAutoPackage.isNotEmpty()
     val hasContent  = state != null && state.title.isNotEmpty()
@@ -132,13 +136,14 @@ fun NowPlayingWidget(
                 onLaunchCarPlay = onLaunchCarPlay,
                 onLaunchAndroidAuto = onLaunchAndroidAuto,
                 onTapToOpenApp = onTapToOpenApp,
+                mediaAccess = isConnected || hasMediaAccess,
                 modifier = Modifier.fillMaxSize()
             )
         }
 
         // 2. FLOATING MULTI-SOURCE SELECTOR (Top-Right, always overlayed)
         var menuExpanded by remember { mutableStateOf(false) }
-        val selectorIconColor = if (isDayMode) Color.Black.copy(alpha = 0.4f) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f)
+        val selectorIconColor = LauncherTheme.colors.icon
         
         Box(
             modifier = Modifier
@@ -147,37 +152,37 @@ fun NowPlayingWidget(
         ) {
             IconButton(
                 onClick = { menuExpanded = true },
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(44.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.MoreVert,
                     contentDescription = "Source Selector",
                     tint = selectorIconColor,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(24.dp)
                 )
             }
-            val dropdownBg   = if (isDayMode) Color(0xFFF0F0F0) else MaterialTheme.colorScheme.background
-            val dropdownText = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
+            val dropdownBg   = LauncherTheme.colors.surface
+            val dropdownText = LauncherTheme.colors.content
             DropdownMenu(
                 expanded = menuExpanded,
                 onDismissRequest = { menuExpanded = false },
                 modifier = Modifier.background(dropdownBg)
             ) {
                 DropdownMenuItem(
-                    text = { Text("Any Player", color = dropdownText, fontSize = 11.sp) },
+                    text = { Text("Any Player", color = dropdownText, fontSize = 16.sp) },
                     onClick = {
                         selectedSource = "Any Player"
                         menuExpanded = false
                     },
-                    leadingIcon = { Icon(Icons.Default.MusicNote, null, tint = accent, modifier = Modifier.size(14.dp)) }
+                    leadingIcon = { Icon(Icons.Default.MusicNote, null, tint = accent, modifier = Modifier.size(22.dp)) }
                 )
                 DropdownMenuItem(
-                    text = { Text("FM/AM Radio", color = dropdownText, fontSize = 11.sp) },
+                    text = { Text("FM/AM Radio", color = dropdownText, fontSize = 16.sp) },
                     onClick = {
                         selectedSource = "FM/AM Radio"
                         menuExpanded = false
                     },
-                    leadingIcon = { Icon(Icons.Default.Radio, null, tint = accent, modifier = Modifier.size(14.dp)) }
+                    leadingIcon = { Icon(Icons.Default.Radio, null, tint = accent, modifier = Modifier.size(22.dp)) }
                 )
             }
         }
@@ -196,7 +201,7 @@ fun NowPlayingWidget(
 private fun RadioDeck(
     accent: Color,
     isDayMode: Boolean,
-    hardwareRadio: com.openlauncher.app.viewmodel.LauncherViewModel.HardwareRadioState?,
+    hardwareRadio: com.openlauncher.app.model.HardwareRadioState?,
     onLaunchHardwareRadio: () -> Unit,
     onStopHardwareRadio: () -> Unit,
     onRadioSeekUp: () -> Unit,
@@ -207,9 +212,9 @@ private fun RadioDeck(
     onAssignRadio: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val contentColor = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
-    val dimColor     = if (isDayMode) Color(0xFF444444) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
-    val borderColor  = if (isDayMode) Color(0xFF777777) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.15f)
+    val contentColor = LauncherTheme.colors.content
+    val dimColor     = LauncherTheme.colors.contentSecondary
+    val borderColor  = LauncherTheme.colors.border
 
     if (hardwareRadio == null) {
         // No real tuner detected — be honest about it instead of simulating one
@@ -218,26 +223,26 @@ private fun RadioDeck(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Icon(Icons.Default.Radio, null, tint = dimColor, modifier = Modifier.size(22.dp))
+            Icon(Icons.Default.Radio, null, tint = dimColor, modifier = Modifier.size(32.dp))
             Spacer(Modifier.height(6.dp))
             Text(
                 "NO RADIO SOURCE",
                 color = contentColor.copy(alpha = 0.85f),
-                fontSize = 9.sp, fontFamily = FontFamily.Monospace,
+                fontSize = 13.sp, fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp
             )
             Spacer(Modifier.height(3.dp))
             Text(
                 "Start your head unit's radio app — or assign it below so Open Launcher can mirror and control it",
-                color = dimColor, fontSize = 7.sp, fontFamily = FontFamily.Monospace,
+                color = dimColor, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                lineHeight = 10.sp,
+                lineHeight = 15.sp,
                 modifier = Modifier.padding(horizontal = 28.dp)
             )
             Spacer(Modifier.height(10.dp))
             Box(
                 modifier = Modifier
-                    .height(26.dp)
+                    .height(44.dp)
                     .border(1.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(3.dp))
                     .clip(RoundedCornerShape(3.dp))
                     .clickable { onAssignRadio() }
@@ -246,7 +251,7 @@ private fun RadioDeck(
             ) {
                 Text(
                     "ASSIGN RADIO APP",
-                    color = accent, fontSize = 7.5.sp, fontFamily = FontFamily.Monospace,
+                    color = accent, fontSize = 14.sp, fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold, letterSpacing = 1.sp
                 )
             }
@@ -268,9 +273,9 @@ private fun RadioDeck(
     val displayFreq = freqClean.ifEmpty { hardwareRadio.freq }
     val displayUnit = if (hardwareRadio.isAm) "kHz" else "MHz"
 
-    val chipInactiveBg = if (isDayMode) Color(0xFFE0E0E0) else Color(0xFF1A1A1A)
-    val chipActiveBg   = if (isDayMode) Color(0xFF222222) else Color(0xFFDDDDDD)
-    val chipActiveText = if (isDayMode) Color.White else Color(0xFF111111)
+    val chipInactiveBg = LauncherTheme.colors.surfaceVariant
+    val chipActiveBg   = LauncherTheme.colors.content
+    val chipActiveText = LauncherTheme.colors.surface
 
     Column(
         modifier = modifier
@@ -278,30 +283,31 @@ private fun RadioDeck(
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // ── Row 1: band (chips when switchable, read-only chip otherwise) + power
+        // ── Row 1: band (chips when switchable, read-only chip otherwise) + power.
+        // The end padding keeps the power button clear of the floating source menu.
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(end = 36.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (hardwareRadio.canTune) {
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("FM1", "FM2", "FM3", "AM").forEach { b ->
                         val active = displayBand == b
                         Box(
                             modifier = Modifier
-                                .height(22.dp)
+                                .height(36.dp)
                                 .clip(RoundedCornerShape(3.dp))
                                 .background(if (active) chipActiveBg else chipInactiveBg)
                                 .border(1.dp, if (active) borderColor else borderColor.copy(alpha = 0.5f), RoundedCornerShape(3.dp))
                                 .clickable { if (b == "AM") onRadioSwitchAm() else onRadioCycleFm() }
-                                .padding(horizontal = 8.dp),
+                                .padding(horizontal = 12.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 b,
                                 color = if (active) chipActiveText else dimColor,
-                                fontSize = 8.sp, fontFamily = FontFamily.Monospace,
+                                fontSize = 14.sp, fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp
                             )
                         }
@@ -311,17 +317,17 @@ private fun RadioDeck(
                 // Session-mirrored tuner: band is whatever the radio app reports
                 Box(
                     modifier = Modifier
-                        .height(22.dp)
+                        .height(36.dp)
                         .clip(RoundedCornerShape(3.dp))
                         .background(chipActiveBg)
                         .border(1.dp, borderColor, RoundedCornerShape(3.dp))
-                        .padding(horizontal = 8.dp),
+                        .padding(horizontal = 12.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         displayBand,
                         color = chipActiveText,
-                        fontSize = 8.sp, fontFamily = FontFamily.Monospace,
+                        fontSize = 14.sp, fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp
                     )
                 }
@@ -329,7 +335,7 @@ private fun RadioDeck(
 
             Box(
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .background(if (powerOn) chipActiveBg else chipInactiveBg)
                     .border(1.5.dp, borderColor, CircleShape)
@@ -342,7 +348,7 @@ private fun RadioDeck(
                 Icon(
                     Icons.Default.PowerSettingsNew, "PWR",
                     tint = if (powerOn) chipActiveText else dimColor,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(26.dp)
                 )
             }
         }
@@ -353,21 +359,21 @@ private fun RadioDeck(
                 Text(
                     displayFreq,
                     color = if (powerOn) contentColor else contentColor.copy(alpha = 0.3f),
-                    fontSize = 34.sp, fontWeight = FontWeight.Light,
+                    fontSize = 40.sp, fontWeight = FontWeight.Light,
                     fontFamily = FontFamily.Monospace, letterSpacing = 0.sp
                 )
                 Text(
                     displayUnit,
-                    color = dimColor, fontSize = 10.sp,
+                    color = dimColor, fontSize = 14.sp,
                     fontFamily = FontFamily.Monospace,
-                    modifier = Modifier.padding(bottom = 5.dp)
+                    modifier = Modifier.padding(bottom = 6.dp)
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = (if (!powerOn) "RADIO OFF" else hardwareRadio.stationName ?: "LIVE").uppercase(),
                     color = if (powerOn) accent else dimColor.copy(alpha = 0.5f),
-                    fontSize = 8.sp, fontFamily = FontFamily.Monospace,
+                    fontSize = 14.sp, fontFamily = FontFamily.Monospace,
                     letterSpacing = 1.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 if (powerOn) {
@@ -377,7 +383,7 @@ private fun RadioDeck(
         }
 
         // ── Row 3: seek + open ────────────────────────────────────────────────
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             RadioFlatButton(
                 label = "◄ SEEK", enabled = powerOn, active = false,
                 accent = accent, borderColor = borderColor, dimColor = dimColor,
@@ -439,7 +445,7 @@ private fun RadioDeck(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(28.dp)
+                            .height(44.dp)
                             .border(1.dp, presetBorderColor, RoundedCornerShape(2.dp))
                             .clip(RoundedCornerShape(2.dp))
                             .background(presetBg)
@@ -460,11 +466,11 @@ private fun RadioDeck(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(1.dp)
                         ) {
-                            Text("${pIdx + 1}", color = presetNumColor, fontSize = 7.sp,
+                            Text("${pIdx + 1}", color = presetNumColor, fontSize = 12.sp,
                                 fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
                             Text(
                                 if (isFm) "%.1f".format(presetFreq) else "%.0f".format(presetFreq),
-                                color = presetFreqColor, fontSize = 6.sp,
+                                color = presetFreqColor, fontSize = 12.sp,
                                 fontFamily = FontFamily.Monospace
                             )
                         }
@@ -488,7 +494,7 @@ private fun RadioFlatButton(
 ) {
     Box(
         modifier = modifier
-            .height(28.dp)
+            .height(48.dp)
             .border(1.dp, if (active) accent else borderColor, RoundedCornerShape(3.dp))
             .clip(RoundedCornerShape(3.dp))
             .background(if (active) accent.copy(alpha = 0.15f) else Color.Transparent)
@@ -502,7 +508,7 @@ private fun RadioFlatButton(
                 active   -> accent
                 else     -> dimColor
             },
-            fontSize = 8.sp,
+            fontSize = 15.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.8.sp
@@ -526,15 +532,16 @@ private fun StandardMinimalPlayer(
     onLaunchCarPlay: () -> Unit,
     onLaunchAndroidAuto: () -> Unit,
     onTapToOpenApp: () -> Unit,
+    mediaAccess: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     
     // UI Theme colors
-    val idleIconColor = if (isDayMode) Color(0xFF555555) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.30f)
-    val idleTextColor = if (isDayMode) Color(0xFF555555) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.30f)
-    val contentTextColor = if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
-    val subTextColor = if (isDayMode) Color(0xFF666666) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.30f)
+    val idleIconColor = LauncherTheme.colors.label
+    val idleTextColor = LauncherTheme.colors.label
+    val contentTextColor = LauncherTheme.colors.content
+    val subTextColor = LauncherTheme.colors.label
 
     Box(modifier = modifier) {
         if (!hasContent) {
@@ -542,7 +549,30 @@ private fun StandardMinimalPlayer(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                if (hasCarPlay || hasAutoApp) {
+                if (!mediaAccess) {
+                    // Without notification access Android hides every media session from the launcher, so the tile
+                    // can never show anything: say so, and take the user to the switch.
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .let { if (!isEditing) it.clickable { openMediaAccessSettings(context) } else it }
+                            .padding(horizontal = 24.dp),
+                    ) {
+                        Spacer(Modifier.weight(1f))
+                        Icon(Icons.Default.NotificationsOff, null, tint = accent, modifier = Modifier.size(36.dp))
+                        Text(
+                            "TAP TO ALLOW MUSIC INFO", color = contentTextColor, fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold, letterSpacing = 1.sp
+                        )
+                        Text(
+                            "Turn on Open Launcher under Notification access so this tile can show and control what's playing",
+                            color = subTextColor, fontSize = 12.sp, textAlign = TextAlign.Center
+                        )
+                        Spacer(Modifier.weight(1f))
+                    }
+                } else if (hasCarPlay || hasAutoApp) {
                     Row(
                         modifier = Modifier.fillMaxSize(),
                         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -561,14 +591,14 @@ private fun StandardMinimalPlayer(
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Icon(Icons.Default.PhoneAndroid, null, tint = accent.copy(alpha = 0.7f), modifier = Modifier.size(28.dp))
-                                    Text("CARPLAY", color = accent.copy(alpha = 0.6f), fontSize = 8.sp, letterSpacing = 2.sp)
+                                    Text("CARPLAY", color = accent.copy(alpha = 0.6f), fontSize = 10.sp, letterSpacing = 2.sp)
                                 }
                             }
                         }
                         if (hasCarPlay && hasAutoApp) {
                             androidx.compose.material3.VerticalDivider(
                                 modifier = Modifier.fillMaxHeight().padding(vertical = 16.dp),
-                                color = if (isDayMode) Color(0xFFBBBBBB) else Color(0xFF1E1E1E)
+                                color = LauncherTheme.colors.border
                             )
                         }
                         if (hasAutoApp) {
@@ -584,7 +614,7 @@ private fun StandardMinimalPlayer(
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Icon(Icons.Default.DirectionsCar, null, tint = accent.copy(alpha = 0.7f), modifier = Modifier.size(28.dp))
-                                    Text("ANDROID AUTO", color = accent.copy(alpha = 0.6f), fontSize = 8.sp, letterSpacing = 2.sp)
+                                    Text("ANDROID AUTO", color = accent.copy(alpha = 0.6f), fontSize = 10.sp, letterSpacing = 2.sp)
                                 }
                             }
                         }
@@ -594,8 +624,8 @@ private fun StandardMinimalPlayer(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Icon(Icons.Default.MusicNote, null, tint = idleIconColor, modifier = Modifier.size(24.dp))
-                        Text("NO MEDIA PLAYING", color = idleTextColor, fontSize = 7.sp, letterSpacing = 1.sp)
+                        Icon(Icons.Default.MusicNote, null, tint = idleIconColor, modifier = Modifier.size(36.dp))
+                        Text("NO MEDIA PLAYING", color = idleTextColor, fontSize = 13.sp, letterSpacing = 1.sp)
                     }
                 }
             }
@@ -616,8 +646,8 @@ private fun StandardMinimalPlayer(
             val hasAlbumArt = nonNullState.albumArt != null
             val useDarkTheme = hasAlbumArt || !isDayMode
 
-            val currentTextColor = if (hasAlbumArt) Color.White else if (isDayMode) Color(0xFF111111) else MaterialTheme.colorScheme.onBackground
-            val currentSubTextColor = if (hasAlbumArt) Color.White.copy(alpha = 0.6f) else if (isDayMode) Color(0xFF666666) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+            val currentTextColor = if (hasAlbumArt) Color.White else LauncherTheme.colors.content
+            val currentSubTextColor = if (hasAlbumArt) Color.White.copy(alpha = 0.6f) else LauncherTheme.colors.contentSecondary
             val currentProgressColor = if (useDarkTheme) accent else if (isDayMode) Color(0xFF111111) else accent
             val currentProgressTrack = currentTextColor.copy(alpha = 0.15f)
             val currentIconColor = currentTextColor.copy(alpha = 0.75f)
@@ -658,7 +688,7 @@ private fun StandardMinimalPlayer(
                 Column(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                     modifier = Modifier
-                        .padding(top = 16.dp)
+                        .padding(top = 16.dp, end = 40.dp) // clear of the source menu button
                         .let { if (!isEditing) it.clickable { onTapToOpenApp() } else it }
                 ) {
                     Text(
@@ -667,7 +697,7 @@ private fun StandardMinimalPlayer(
                         color = currentTextColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        fontSize = 14.sp
+                        fontSize = 22.sp
                     )
                     Text(
                         text = nonNullState.artist.ifEmpty { "Unknown" },
@@ -675,7 +705,7 @@ private fun StandardMinimalPlayer(
                         color = currentSubTextColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        fontSize = 11.sp
+                        fontSize = 16.sp
                     )
                 }
 
@@ -684,7 +714,7 @@ private fun StandardMinimalPlayer(
                     if (durationMs > 0) {
                         LinearProgressIndicator(
                             progress = { (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth().height(2.dp),
+                            modifier = Modifier.fillMaxWidth().height(4.dp),
                             color = currentProgressColor,
                             trackColor = currentProgressTrack
                         )
@@ -692,8 +722,8 @@ private fun StandardMinimalPlayer(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(formatMs(positionMs), style = MaterialTheme.typography.labelSmall, color = currentSubTextColor.copy(alpha = 0.75f), fontSize = 9.sp)
-                            Text(formatMs(durationMs), style = MaterialTheme.typography.labelSmall, color = currentSubTextColor.copy(alpha = 0.75f), fontSize = 9.sp)
+                            Text(formatMs(positionMs), style = MaterialTheme.typography.labelSmall, color = currentSubTextColor.copy(alpha = 0.75f), fontSize = 12.sp)
+                            Text(formatMs(durationMs), style = MaterialTheme.typography.labelSmall, color = currentSubTextColor.copy(alpha = 0.75f), fontSize = 12.sp)
                         }
                     }
 
@@ -702,27 +732,27 @@ private fun StandardMinimalPlayer(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        IconButton(onClick = { if (!isEditing) onPrev() }, modifier = Modifier.size(32.dp)) {
-                            Icon(Icons.Default.SkipPrevious, "Prev", tint = currentIconColor, modifier = Modifier.size(20.dp))
+                        IconButton(onClick = { if (!isEditing) onPrev() }, modifier = Modifier.size(80.dp)) {
+                            Icon(Icons.Default.SkipPrevious, "Prev", tint = currentIconColor, modifier = Modifier.size(64.dp))
                         }
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .size(42.dp)
+                                .size(76.dp)
                                 .clip(CircleShape)
                                 .background(currentPlayBgColor)
                         ) {
-                            IconButton(onClick = { if (!isEditing) onPlayPause() }, modifier = Modifier.size(42.dp)) {
+                            IconButton(onClick = { if (!isEditing) onPlayPause() }, modifier = Modifier.size(76.dp)) {
                                 Icon(
                                     imageVector = if (nonNullState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                                     contentDescription = if (nonNullState.isPlaying) "Pause" else "Play",
                                     tint = currentPlayIconColor,
-                                    modifier = Modifier.size(22.dp)
+                                    modifier = Modifier.size(48.dp)
                                 )
                             }
                         }
-                        IconButton(onClick = { if (!isEditing) onNext() }, modifier = Modifier.size(32.dp)) {
-                            Icon(Icons.Default.SkipNext, "Next", tint = currentIconColor, modifier = Modifier.size(20.dp))
+                        IconButton(onClick = { if (!isEditing) onNext() }, modifier = Modifier.size(80.dp)) {
+                            Icon(Icons.Default.SkipNext, "Next", tint = currentIconColor, modifier = Modifier.size(64.dp))
                         }
                     }
                 }
@@ -736,3 +766,36 @@ private fun formatMs(ms: Long): String {
     return "%d:%02d".format(s / 60, s % 60)
 }
 
+
+/**
+ * Whether Android lets this app see media sessions (Settings > Notification access). Checked again each time the
+ * launcher comes back to the front, so the tile updates as soon as the user returns from granting it.
+ */
+@Composable
+private fun rememberMediaAccess(): Boolean {
+    val context = LocalContext.current
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    fun check() = android.provider.Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
+        ?.contains(context.packageName) == true
+    var granted by remember { mutableStateOf(check()) }
+    DisposableEffect(owner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) granted = check()
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    return granted
+}
+
+private fun openMediaAccessSettings(context: android.content.Context) {
+    for (action in listOf(
+        android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS,
+        android.provider.Settings.ACTION_SETTINGS,
+    )) {
+        val ok = runCatching {
+            context.startActivity(android.content.Intent(action).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.isSuccess
+        if (ok) return
+    }
+}

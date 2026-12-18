@@ -4,8 +4,12 @@ data class WeatherState(
     val temperatureCelsius: Double,
     val weatherCode: Int,
     val windspeedKmh: Double,
-    val isDay: Boolean
+    val isDay: Boolean,
+    val fetchedAtMs: Long = 0L, // wall-clock time of the reading (or of the forecast); 0 = unknown
+    val forecastHourMs: Long = 0L, // non-zero: not a reading but the saved forecast for the hour starting then
 ) {
+    val isForecast: Boolean get() = forecastHourMs > 0
+
     // roundToInt, not toInt — truncation displayed 20.9° as 20°
     fun temperatureDisplay(metric: Boolean): String =
         if (metric) "${Math.round(temperatureCelsius)}°C"
